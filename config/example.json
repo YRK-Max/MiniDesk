@@ -1,0 +1,34 @@
+{
+  "deviceName": "My Mac",
+  "server": {
+    "port": 8750,
+    "origin": null
+  },
+  "terminal": {
+    "enabled": true,
+    "executable": null,
+    "session": "minidesk",
+    "fontSize": 15
+  },
+  "browser": {
+    "enabled": true,
+    "executable": null
+  },
+  "files": {
+    "enabled": false,
+    "roots": []
+  },
+  "security": {
+    "idleMinutes": 15,
+    "sessionHours": 8,
+    "maxSessions": 2
+  },
+  "services": [
+    {
+      "name": "Local app",
+      "host": "localhost",
+      "port": 3000,
+      "quick": true
+    }
+  ]
+}

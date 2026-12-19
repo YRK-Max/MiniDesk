@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Scroll</title>
+<body style="margin: 0; height: 5000px; background: #f00">
+  <script>
+    onscroll = () => {
+      document.title = scrollY ? 'Scrolled' : 'Top'
+      document.body.style.background = scrollY ? '#00f' : '#f00'
+    }
+    onclick = () => {
+      document.title = 'Clicked'
+      document.body.style.background = '#0f0'
+    }
+  </script>
+</body>

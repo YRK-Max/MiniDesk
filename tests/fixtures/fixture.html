@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Test</title>
+<body style="margin: 0">
+  <input autofocus style="width: 250px; height: 45px" oninput="document.title=this.value" />
+  <br />
+  <input type="file" style="height: 40px" onchange="document.title=this.files[0].name" />
+  <br />
+  <a href="data:text/plain,hello" download="demo.txt">Download</a>
+  <script>
+    if (localStorage.seen) document.title = 'restored'
+    localStorage.seen = '1'
+  </script>
+</body>

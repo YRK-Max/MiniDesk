@@ -1,0 +1,9 @@
+{
+  "deviceName": "My Mac",
+  "server": { "port": 8750, "origin": null },
+  "terminal": { "enabled": true, "executable": null, "session": "minidesk", "fontSize": 15 },
+  "browser": { "enabled": false, "executable": null },
+  "files": { "enabled": false, "roots": [] },
+  "security": { "idleMinutes": 15, "sessionHours": 8, "maxSessions": 2 },
+  "services": []
+}

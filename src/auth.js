@@ -1,0 +1,192 @@
+const crypto = require('node:crypto')
+const { credentials } = require('./security/password')
+const { createLimits, bucket } = require('./security/limits')
+
+const { body, respond } = require('./http')
+function createAuth({
+  secure,
+  store,
+  maxSessions = 2,
+  workspace,
+  idleMs = 900000,
+  ttlMs = 8 * 3600000,
+  onRevoke,
+}) {
+  const { db, audit } = store
+  let password = credentials(db)
+  const { username } = password
+  const limits = createLimits(db)
+  const name = secure ? '__Host-minidesk' : 'minidesk-local'
+  const sessions = new Map()
+  const attempts = bucket(4, 12)
+  const token = () => crypto.randomBytes(32).toString('hex')
+  function cookie(res, value, age) {
+    res.setHeader(
+      'Set-Cookie',
+      name +
+        '=' +
+        value +
+        '; Path=/; ' +
+        (secure ? 'Secure; ' : '') +
+        'HttpOnly; SameSite=Strict; Max-Age=' +
+        age
+    )
+  }
+  function revoke(session, reason) {
+    if (!sessions.delete(session.token)) return
+    session.expires = 0
+    onRevoke?.(session)
+    audit(reason, session)
+  }
+  function valid(s, now = Date.now()) {
+    if (!s || !sessions.has(s.token)) return false
+    if (now >= s.expires || now >= s.active + idleMs) {
+      revoke(s, now >= s.expires ? '登录到期' : '空闲超时')
+      return false
+    }
+    return true
+  }
+  function synchronize() {
+    if (password.current()) return
+    password = credentials(db)
+    for (const s of sessions.values()) revoke(s, '本机已重置密码')
+  }
+  function expire() {
+    synchronize()
+    for (const s of sessions.values()) valid(s)
+  }
+  function get(req) {
+    synchronize()
+    const pair = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(name + '='))
+    const s = sessions.get(pair?.slice(name.length + 1))
+    return valid(s) ? s : null
+  }
+  function remaining(s) {
+    return { workspace, remaining: Math.min(s.expires, s.active + idleMs) - Date.now(), idleMs }
+  }
+  function signIn(res, old, client) {
+    expire()
+    if (old) revoke(old, '重新登录')
+    if (sessions.size >= maxSessions) {
+      const oldest = [...sessions.values()].sort((a, b) => a.active - b.active)[0]
+      revoke(oldest, '会话达到上限，已下线')
+    }
+    const now = Date.now()
+    const s = {
+      ...client,
+      id: crypto.randomUUID(),
+      token: token(),
+      created: now,
+      active: now,
+      expires: now + ttlMs,
+      connect: bucket(2, 12),
+    }
+    sessions.set(s.token, s)
+    cookie(res, s.token, Math.ceil(ttlMs / 1000))
+    audit('登录成功', s)
+    respond(res, 200, remaining(s))
+  }
+  function denied(res, delay) {
+    res.setHeader('Retry-After', Math.max(1, Math.ceil(delay / 1000)))
+    respond(res, 429)
+  }
+  async function protectedAction(req, res, s, client, action) {
+    if (!attempts()) return denied(res, 1000)
+    const data = await body(req)
+    const login = action === 'login'
+    if (!data || typeof data.password !== 'string' || data.password.length > 512)
+      return respond(res, 400)
+    const key = login ? client.source : 'session:' + s.id
+    const wait = limits.retry(key, Date.now())
+    if (wait > 0) return denied(res, wait)
+    limits.setBusy(true)
+    try {
+      if (!(await password.verify(login ? data.username : username, data.password))) {
+        const cooldown = limits.failed(key, Date.now())
+        audit(login ? '登录失败' : '敏感操作验证失败', client)
+        if (!login && cooldown >= 300000) {
+          limits.clear(key)
+          revoke(s, '验证失败次数过多')
+        }
+        return cooldown ? denied(res, cooldown) : respond(res, 403)
+      }
+      limits.success(key)
+      if (login) return signIn(res, s, client)
+      if (!valid(s)) return respond(res, 401)
+      if (action === 'files-enable') {
+        s.filesEnabled = true
+        audit('文件访问已验证', s)
+      } else if (action === 'password') {
+        const next = data.next
+        if (
+          typeof next !== 'string' ||
+          next.length < 15 ||
+          next.length > 128 ||
+          next !== next.trim() ||
+          next === data.password
+        )
+          return respond(res, 400)
+        await password.change(next)
+        audit('密码已修改', client)
+        for (const other of sessions.values()) revoke(other, '密码已修改，已下线')
+        cookie(res, '', 0)
+      } else if (action === 'revoke') {
+        for (const other of sessions.values()) {
+          if (other !== s && (data.id === 'others' || data.id === other.id))
+            revoke(other, '远程下线')
+        }
+      } else if (action === 'unblock') {
+        if (
+          !require('node:net').isIP(data.source) ||
+          !limits.blocked().some((item) => item.source === data.source)
+        )
+          return respond(res, 400)
+        limits.clear(data.source)
+        audit('解除临时限制', { ...client, source: data.source })
+      }
+      respond(res, 204)
+    } finally {
+      limits.setBusy(false)
+    }
+  }
+  async function api(req, res, client) {
+    const s = get(req)
+    const action = req.url.slice('/desk/'.length)
+    if (action === 'login') return protectedAction(req, res, s, client, action)
+    if (!s) return respond(res, 403)
+    if (action === 'logout') {
+      revoke(s, '主动退出')
+      cookie(res, '', 0)
+      return respond(res, 204)
+    }
+    if (action === 'activity') s.active = Date.now()
+    if (action === 'activity' || action === 'check') return respond(res, 200, remaining(s))
+    if (action === 'security') {
+      expire()
+      const devices = [...sessions.values()].map(({ id, source, device, created, active }) => ({
+        id,
+        source,
+        device,
+        created,
+        active,
+        current: s.id === id,
+      }))
+      return respond(res, 200, {
+        username,
+        devices,
+        maxSessions,
+        idleMinutes: idleMs / 60000,
+        sessionHours: ttlMs / 3600000,
+        blocked: limits.blocked(),
+        events: db
+          .prepare('SELECT at,action,source,device FROM events ORDER BY id DESC LIMIT 50')
+          .all(),
+      })
+    }
+    if (['password', 'revoke', 'unblock', 'files-enable'].includes(action))
+      return protectedAction(req, res, s, client, action)
+    respond(res, 403)
+  }
+  return { get, valid, expire, api, audit, close: () => db.close() }
+}
+module.exports = { createAuth }

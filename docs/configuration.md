@@ -1,0 +1,30 @@
+# 配置与数据
+
+初始化向导把 [默认值](../config/default.json) 写入 `~/.minidesk/config.json`。参考[带快捷服务的示例](../config/example.json)和 [JSON Schema](../config/schema.json)。用户配置是完整文件，不能有多余字段。编辑后重启。账号存放在数据库，配置中没有密码字段。
+
+| 字段 | 规则 |
+| --- | --- |
+| deviceName | 登录后显示的名称，最多 64 个字符 |
+| server.port | 本机监听端口，1024 至 65535，默认 8750 |
+| server.origin | 本机模式为 null。远程模式使用公开 HTTPS 源，如 `https://desk.example.org`，不带斜线或路径 |
+| terminal.enabled / browser.enabled | 至少启用一项。默认只启用终端 |
+| terminal.executable / browser.executable | null 自动查找，或填写可执行文件的绝对路径。Chrome 需要指定应用包内部的二进制文件 |
+| terminal.session / terminal.fontSize | tmux 会话名称和字号，10 至 32 px |
+| services | 快捷服务列表。name 为显示名，port 为唯一端口，host 为目标主机名或 IPv4 地址，quick 控制是否显示按钮 |
+| files.enabled / files.roots | 默认关闭。每项包含 name 和 path，path 使用真实绝对目录，不能填写 ~ 或软链接。只开放专用分享文件夹 |
+| security.idleMinutes / sessionHours / maxSessions | 默认空闲 15 分钟、最长 8 小时、同时 2 个会话，第三次登录会使最久未活动的会话下线 |
+
+配置示例片段：
+
+```json
+{
+  "files": {
+    "enabled": true,
+    "roots": [{"name": "共享", "path": "/Users/example/SharedFiles"}]
+  }
+}
+```
+
+文件模块会略过隐藏项、链接和部分敏感文件，具体见 [access.js](../src/files/access.js)。文件名过滤无法识别正文中的密码。单次选择上限 500 项，目录检查和打包扫描上限 10000 项。下载不延长会话。
+
+可用环境变量 `MINIDESK_HOME` 指定源代码目录之外的专用绝对路径。所有命令都应使用同一变量。目录权限为 700，账号数据库和配置为 600。Chrome 会话位于 chrome/，后台日志在 logs/。不同目录使用独立的 tmux 服务和后台任务标识。维护数据前先停止 MiniDesk 并保护好私有数据副本。

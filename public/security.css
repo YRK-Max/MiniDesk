@@ -1,0 +1,134 @@
+#curtain {
+  display: none;
+}
+html.covered body > *:not(#curtain) {
+  visibility: hidden !important;
+}
+html.covered dialog::backdrop {
+  background: #101416;
+}
+html.covered #curtain {
+  display: grid;
+  place-items: center;
+  inset: 0;
+  position: fixed;
+  background: #101416;
+  color: #85cbb6;
+  font-size: 19px;
+  z-index: 1000;
+}
+#login input:focus,
+dialog input:focus {
+  outline: 2px solid #8dd6c2;
+  outline-offset: 1px;
+}
+#login h2,
+dialog h2 {
+  margin: 12px 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+#login p {
+  margin: 6px 0 20px;
+}
+#login #error,
+#actionError,
+#securityError {
+  color: #ffb8a0;
+  margin: 10px 0 0;
+}
+#login #error:empty,
+#actionError:empty,
+#securityError:empty {
+  display: none;
+}
+dialog {
+  width: min(92vw, 600px);
+  max-height: 88dvh;
+  overflow: auto;
+  background: #182124;
+  color: #e5ebe9;
+  border: 1px solid #405256;
+  border-radius: 16px;
+  padding: 20px 24px;
+  box-shadow: 0 24px 80px #0007;
+  color-scheme: dark;
+}
+dialog::backdrop {
+  background: #05090bd9;
+}
+dialog h2 {
+  margin: 0;
+}
+dialog h3 {
+  font-size: 15px;
+  margin: 16px 0 10px;
+}
+dialog section {
+  border-top: 1px solid #334244;
+  margin-top: 14px;
+}
+dialog button {
+  font-size: 13px;
+  white-space: nowrap;
+}
+dialog button:disabled,
+#login button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.securityHead,
+.securityRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.securityRow {
+  padding: 9px 0;
+  border-bottom: 1px solid #29373a;
+  overflow-wrap: anywhere;
+}
+.securityRow small,
+#securitySummary,
+#actionInfo,
+#blocks {
+  font-size: 13px;
+  color: #afbfbd;
+}
+.securityRow small {
+  display: block;
+  line-height: 1.6;
+}
+.securityRow strong {
+  font-size: 14px;
+  color: #a4e4d0;
+  letter-spacing: 0;
+}
+#securitySummary {
+  margin-top: 12px;
+}
+#events {
+  max-height: 185px;
+  overflow: auto;
+  padding-right: 6px;
+}
+#changePassword {
+  margin-top: 18px;
+}
+#confirmAction {
+  width: min(92vw, 420px);
+}
+#verifyAction {
+  background: none;
+  padding: 0;
+  width: 100%;
+  border: 0;
+}
+#verifyAction button.primary {
+  width: auto;
+  padding: 8px 20px;
+}
+#verifyAction .securityHead {
+  margin-top: 12px;
+}

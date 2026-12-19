@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MiniDesk</title>
+  <link rel="stylesheet" href="xterm.css" />
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="noto/index.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="security.css" />
+  <link rel="stylesheet" href="files.css" />
+  <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+    <symbol id="wordmark" viewBox="0 0 62 9">
+      <path
+        d="M1 2h1v1h-1zM2 3h1v1h-1zM3 4h1v1h-1zM2 5h1v1h-1zM1 6h1v1h-1zM7 1h1v1h-1zM11 1h1v1h-1zM7 2h2v1h-2zM10 2h2v1h-2zM7 3h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM7 5h1v1h-1zM11 5h1v1h-1zM7 6h1v1h-1zM11 6h1v1h-1zM7 7h1v1h-1zM11 7h1v1h-1zM15 1h1v1h-1zM14 3h2v1h-2zM15 4h1v1h-1zM15 5h1v1h-1zM15 6h1v1h-1zM14 7h3v1h-3zM19 3h1v1h-1zM21 3h2v1h-2zM19 4h2v1h-2zM23 4h1v1h-1zM19 5h1v1h-1zM23 5h1v1h-1zM19 6h1v1h-1zM23 6h1v1h-1zM19 7h1v1h-1zM23 7h1v1h-1zM27 1h1v1h-1zM26 3h2v1h-2zM27 4h1v1h-1zM27 5h1v1h-1zM27 6h1v1h-1zM26 7h3v1h-3zM31 1h4v1h-4zM31 2h1v1h-1zM35 2h1v1h-1zM31 3h1v1h-1zM35 3h1v1h-1zM31 4h1v1h-1zM35 4h1v1h-1zM31 5h1v1h-1zM35 5h1v1h-1zM31 6h1v1h-1zM35 6h1v1h-1zM31 7h4v1h-4zM38 3h3v1h-3zM37 4h1v1h-1zM41 4h1v1h-1zM37 5h5v1h-5zM37 6h1v1h-1zM38 7h4v1h-4zM44 3h4v1h-4zM43 4h1v1h-1zM44 5h3v1h-3zM47 6h1v1h-1zM43 7h4v1h-4zM49 1h1v1h-1zM49 2h1v1h-1zM49 3h1v1h-1zM52 3h1v1h-1zM49 4h1v1h-1zM51 4h1v1h-1zM49 5h2v1h-2zM49 6h1v1h-1zM51 6h1v1h-1zM49 7h1v1h-1zM52 7h1v1h-1z"
+      />
+      <path opacity=".82" d="M56 1h5v7h-5z" />
+    </symbol>
+  </svg>
+  <div id="curtain" aria-hidden="true">MiniDesk</div>
+  <form id="login" hidden>
+    <strong class="brand">
+      <svg role="img" aria-label="MiniDesk" viewBox="0 0 62 9" shape-rendering="crispEdges">
+        <use href="#wordmark" />
+      </svg>
+    </strong>
+    <h2>登录工作台</h2>
+    <p>请使用本机初始化时创建的账号。</p>
+    <label>
+      用户名
+      <input
+        id="username"
+        name="username"
+        required
+        autocomplete="username"
+        spellcheck="false"
+        autocapitalize="none"
+        maxlength="64"
+      />
+    </label>
+    <label>
+      密码
+      <input
+        id="key"
+        name="password"
+        type="password"
+        required
+        autocomplete="current-password"
+        maxlength="512"
+        spellcheck="false"
+      />
+    </label>
+    <button class="primary">进入工作台</button>
+    <p id="error" role="alert"></p>
+  </form>
+  <header hidden>
+    <strong class="brand">
+      <svg role="img" aria-label="MiniDesk" viewBox="0 0 62 9" shape-rendering="crispEdges">
+        <use href="#wordmark" />
+      </svg>
+    </strong>
+    <span id="status">连接中</span>
+    <button id="new">新窗口</button>
+    <button id="chrome">浏览器</button>
+    <button id="files">文件</button>
+    <button id="security">安全设置</button>
+    <button id="logout">退出</button>
+  </header>
+  <main hidden>
+    <div id="terminal"><div id="terminalViewport"></div></div>
+    <div id="divider" hidden></div>
+    <aside hidden>
+      <div id="browserBar" hidden>
+        <div class="row">
+          <button id="castStatus" title="重新连接远程浏览器">连接中</button>
+          <div id="tabs" role="group" aria-label="标签页"></div>
+          <button id="addTab" title="新标签页">＋</button>
+          <button id="full">全屏</button>
+          <button id="hideChrome">收起</button>
+        </div>
+        <datalist id="services"></datalist>
+        <form id="nav" class="row">
+          <button type="button" id="back" title="后退">←</button>
+          <button type="button" id="forward" title="前进">→</button>
+          <button type="button" id="reload" title="刷新">↻</button>
+          <select
+            id="engine"
+            aria-label="搜索引擎"
+            title="仅用于关键词搜索，网址和端口始终在远程主机 上打开"
+          >
+            <option value="home">Google</option>
+            <option value="bing">家中 Bing</option>
+          </select>
+          <input
+            aria-label="网址或搜索"
+            autocomplete="off"
+            spellcheck="false"
+            id="address"
+            list="services"
+            placeholder="网址、局域网 IP、端口或搜索"
+          />
+          <button>前往</button>
+        </form>
+        <div id="searchHelp" hidden>
+          Google 要求验证。
+          <button id="retrySearch">编辑关键词并换搜索方式</button>
+        </div>
+        <div id="transfer" hidden>
+          <button id="transferBtn"></button>
+          <button id="cancelTransfer">取消</button>
+          <input id="fileInput" type="file" hidden />
+        </div>
+      </div>
+      <div id="stage">
+        <textarea
+          id="ime"
+          hidden
+          aria-label="远程网页输入"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        ></textarea>
+        <div hidden id="menu">
+          <button id="openLink">在新标签页打开</button>
+          <button id="copyText">复制选中文字</button>
+          <button id="pasteText">粘贴</button>
+          <button id="selectText">全选</button>
+        </div>
+        <div id="welcome" hidden>
+          <strong class="brand">
+            <svg role="img" aria-label="MiniDesk" viewBox="0 0 62 9" shape-rendering="crispEdges">
+              <use href="#wordmark" />
+            </svg>
+            Chrome
+          </strong>
+          <button id="startSearch">输入网址、局域网 IP、端口或搜索　 ↗</button>
+          <div id="quick"></div>
+          <small>输入端口访问主机上的服务</small>
+        </div>
+        <div hidden id="toast" role="status"></div>
+        <span id="msg"></span>
+        <canvas id="screen" hidden tabindex="0" aria-label="远程浏览器画面"></canvas>
+      </div>
+    </aside>
+  </main>
+  <footer hidden>
+    <span class="hint">拖选自动复制</span>
+    <span class="hint">
+      <kbd>Ctrl+B</kbd>
+      再按数字切换窗口
+    </span>
+    <span class="hint">
+      <kbd>Ctrl+Shift+V</kbd>
+      粘贴
+    </span>
+    <span id="note" role="status"></span>
+  </footer>
+  <script src="xterm.js"></script>
+  <script src="unicode.js"></script>
+  <script src="fit.js"></script>
+  <script type="module" src="app.js"></script>
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <div class="securityHead">
+      <h2 id="settingsTitle">安全设置</h2>
+      <button id="dismiss">关闭</button>
+    </div>
+    <div id="securitySummary"></div>
+    <small id="fontCredit">界面字体 · Geist　终端字体 · JetBrainsMono NF 与 Noto Sans SC</small>
+    <div class="securityHead">
+      <h3>在线设备</h3>
+      <button id="revokeOthers">注销其他设备</button>
+    </div>
+    <div id="devices"></div>
+    <section>
+      <h3>临时限制</h3>
+      <div id="blocks"></div>
+    </section>
+    <section>
+      <div class="securityHead">
+        <h3>最近安全事件</h3>
+        <button id="refreshSecurity">刷新</button>
+      </div>
+      <div id="events"></div>
+    </section>
+    <button id="changePassword">修改密码</button>
+    <p id="securityError" role="status"></p>
+  </dialog>
+  <dialog id="confirmAction" aria-labelledby="actionTitle">
+    <form id="verifyAction">
+      <h2 id="actionTitle"></h2>
+      <p id="actionInfo"></p>
+      <label>
+        当前密码
+        <input
+          id="currentPassword"
+          type="password"
+          autocomplete="current-password"
+          maxlength="512"
+          required
+        />
+      </label>
+      <div id="passwordFields" hidden>
+        <label>
+          新密码
+          <input
+            id="newPassword"
+            type="password"
+            autocomplete="new-password"
+            minlength="15"
+            maxlength="128"
+          />
+        </label>
+        <label>
+          确认新密码
+          <input
+            id="confirmPassword"
+            type="password"
+            autocomplete="new-password"
+            minlength="15"
+            maxlength="128"
+          />
+        </label>
+      </div>
+      <p id="actionError" role="alert"></p>
+      <div class="securityHead">
+        <button id="cancelAction" type="button">取消</button>
+        <button class="primary">确认</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="filePanel" aria-labelledby="fileTitle">
+    <div class="securityHead">
+      <h2 id="fileTitle">
+        主机文件
+        <small>只读</small>
+      </h2>
+      <button id="fileClose">关闭</button>
+    </div>
+    <form id="fileVerify" hidden>
+      <label>
+        本次登录首次访问文件，请再次输入密码
+        <input
+          id="filePassword"
+          type="password"
+          required
+          maxlength="512"
+          autocomplete="current-password"
+        />
+      </label>
+      <button class="primary">验证并打开</button>
+    </form>
+    <div id="fileBrowser" hidden>
+      <nav id="fileRoots" aria-label="常用文件夹"></nav>
+      <div class="fileBar">
+        <button id="fileUp">上一级</button>
+        <div id="filePath"></div>
+        <button id="fileRefresh">刷新</button>
+      </div>
+      <div class="fileBar">
+        <input
+          id="fileSearch"
+          type="search"
+          placeholder="搜索当前文件夹"
+          aria-label="搜索当前文件夹"
+        />
+        <select id="fileOrder" aria-label="排序">
+          <option value="name">名称 A → Z</option>
+          <option value="latest">最近修改</option>
+          <option value="largest">大小从大到小</option>
+        </select>
+      </div>
+      <div id="fileScroll">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="fileAll" aria-label="全选搜索结果" /></th>
+              <th>名称</th>
+              <th>大小</th>
+              <th>修改时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="fileRows"></tbody>
+        </table>
+        <p id="fileEmpty"></p>
+      </div>
+      <div class="fileBar">
+        <span id="fileCount"></span>
+        <button id="fileMore" hidden>显示更多</button>
+        <button id="fileSave" class="primary" disabled>下载所选</button>
+      </div>
+      <small>多选或下载文件夹将保存为 ZIP。隐藏文件、链接及部分敏感文件会跳过。</small>
+    </div>
+    <div id="fileNote" role="status"></div>
+  </dialog>
+</html>

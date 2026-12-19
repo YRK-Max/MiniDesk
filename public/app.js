@@ -1,0 +1,112 @@
+import { bindFiles } from './files.js'
+import { $, post } from './shared.js'
+import { start, stop } from './terminal.js'
+import { closeView } from './browser.js'
+import { bindSecurity, failure } from './security.js'
+
+let active = false,
+  deadline = 0,
+  lastActivity = 0,
+  delay,
+  checking = false
+const cover = (on) => document.documentElement.classList.toggle('covered', on)
+function expired() {
+  if (!active) return
+  active = false
+  cover(true)
+  stop()
+  closeView()
+  location.reload()
+}
+async function validate(path = 'check') {
+  if (!active || checking) return
+  checking = true
+  try {
+    const r = await post(path)
+    if (r.status === 403) return expired()
+    if (!r.ok) throw Error()
+    const { remaining } = await r.json()
+    deadline = Date.now() + remaining
+    if (active && !document.hidden) cover(false)
+  } catch {
+    if (Date.now() >= deadline) cover(true)
+    if (active) setTimeout(() => validate(), 3000)
+  } finally {
+    checking = false
+  }
+}
+function begin({ remaining, workspace }) {
+  if (active) return
+  active = true
+  deadline = Date.now() + remaining
+  start(workspace)
+  cover(document.hidden)
+}
+// Only actual input extends a session. Server output, tab focus and pings do not.
+function activity(e) {
+  if (!e.isTrusted || !active || document.hidden || Date.now() >= deadline) return
+  const elapsed = Date.now() - lastActivity
+  clearTimeout(delay)
+  function touch() {
+    if (!active || document.hidden) return
+    lastActivity = Date.now()
+    validate('activity')
+  }
+  if (elapsed > 10000) touch()
+  else delay = setTimeout(touch, Math.min(10000 - elapsed, 800))
+}
+for (const name of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'])
+  document.addEventListener(name, activity, { capture: true, passive: true })
+document.addEventListener('visibilitychange', () => {
+  if (!active) return
+  cover(true)
+  if (!document.hidden) validate()
+})
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && active) {
+    cover(true)
+    validate()
+  }
+})
+setInterval(() => {
+  if (!active || document.hidden) return
+  if (Date.now() >= deadline) {
+    cover(true)
+    validate()
+  }
+}, 1000)
+bindSecurity(expired)
+bindFiles(expired)
+$('login').onsubmit = async (e) => {
+  e.preventDefault()
+  const submit = $('login').querySelector('button')
+  submit.disabled = true
+  $('error').textContent = ''
+  try {
+    const r = await post(
+      'login',
+      JSON.stringify({ username: $('username').value.trim(), password: $('key').value })
+    )
+    if (r.ok) return begin(await r.json())
+    $('error').textContent = failure(r)
+  } catch {
+    $('error').textContent = '无法连接服务'
+  } finally {
+    $('key').value = ''
+    submit.disabled = false
+  }
+}
+post('check')
+  .then(async (r) => (r.ok ? begin(await r.json()) : ($('login').hidden = false)))
+  .catch(() => ($('login').hidden = false))
+$('logout').onclick = async () => {
+  cover(true)
+  try {
+    const r = await post('logout')
+    if (!r.ok && r.status !== 403) throw Error()
+    expired()
+  } catch {
+    cover(false)
+    alert('退出未完成，请检查网络并重试。')
+  }
+}

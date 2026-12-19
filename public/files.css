@@ -1,0 +1,146 @@
+#filePanel {
+  width: min(94vw, 880px);
+  padding: 22px;
+  overflow: auto;
+  max-height: 94dvh;
+}
+#filePanel:has(#fileBrowser[hidden]) {
+  width: min(94vw, 420px);
+}
+#fileVerify {
+  background: none;
+  border: 0;
+  padding: 20px 0 0;
+  width: 100%;
+}
+#filePanel small,
+#fileCount,
+#fileEmpty {
+  color: #a4b9b9;
+  font-weight: 400;
+  font-size: 13px;
+}
+#fileTitle small {
+  margin-left: 8px;
+  background: #253437;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+#filePanel input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: #99e6c4;
+}
+.fileBar,
+#fileRoots,
+#filePath {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.fileBar,
+#fileRoots {
+  margin: 14px 0;
+}
+#fileRoots,
+#filePath {
+  overflow: auto;
+}
+#fileRoots button {
+  flex: 1;
+}
+#fileSearch,
+#filePath,
+#fileCount {
+  flex: 1;
+  min-width: 0;
+}
+#filePath button,
+.fileEntry {
+  color: #b0e7db;
+  background: none;
+  border: none;
+  padding: 4px;
+}
+#filePath button:hover,
+.fileEntry:hover {
+  text-decoration: underline;
+}
+#fileSave {
+  width: auto;
+  padding: 8px 16px;
+}
+#fileScroll {
+  height: clamp(175px, 40dvh, 430px);
+  overflow: auto;
+  border: 1px solid #364548;
+  border-radius: 10px;
+  background: #121a1d;
+}
+#fileScroll table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 13px;
+}
+#fileScroll th {
+  background: #233033;
+  position: sticky;
+  top: 0;
+  color: #bbcdcb;
+  font-weight: 500;
+}
+#fileScroll th,
+#fileScroll td {
+  padding: 8px;
+  white-space: nowrap;
+  border-bottom: 1px solid #29373a;
+}
+#fileScroll td:nth-child(2) {
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#fileScroll tr:has(:checked) td,
+#fileScroll tr:hover td {
+  background: #203336;
+}
+#fileScroll .fileEntry {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+#fileScroll td:last-child button {
+  padding: 4px 10px;
+}
+#fileEmpty {
+  text-align: center;
+}
+#fileNote {
+  color: #99e6c4;
+  overflow-wrap: anywhere;
+}
+#fileNote:not(:empty) {
+  margin-top: 10px;
+}
+#fileNote.error {
+  color: #ffb8a0;
+}
+@media (max-width: 680px) {
+  #filePanel {
+    padding: 12px;
+  }
+  #fileScroll :is(td, th):nth-child(4) {
+    display: none;
+  }
+  #fileScroll th,
+  #fileScroll td {
+    padding: 6px 3px;
+  }
+  #filePanel button,
+  #filePanel select {
+    padding: 6px 8px;
+  }
+}

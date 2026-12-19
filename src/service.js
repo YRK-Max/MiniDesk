@@ -1,0 +1,163 @@
+const http = require('node:http')
+const { WebSocketServer } = require('ws')
+const { createAuth } = require('./auth')
+const { createSource } = require('./security/source')
+const { bucket } = require('./security/limits')
+const { serve } = require('./assets')
+const { stream } = require('./browser/frames')
+function createService({
+  origin,
+  miSans,
+  services = [],
+  deviceName = 'MiniDesk',
+  fontSize = 15,
+  terminal,
+  browser,
+  security,
+  fileRoots = [],
+}) {
+  const url = new URL(origin)
+  const secure = url.protocol === 'https:'
+  if (!secure && url.hostname !== '127.0.0.1') throw Error('HTTP only permitted on loopback')
+  const source = createSource(secure)
+  const auth = createAuth({
+    ...security,
+    secure,
+    workspace: {
+      miSans: !!miSans,
+      deviceName,
+      fontSize,
+      terminal: !!terminal,
+      browser: !!browser,
+      files: fileRoots.length > 0,
+    },
+    onRevoke(session) {
+      files.revoke(session)
+      for (const s of ws.clients)
+        if (s.session === session) {
+          s.removeAllListeners('message')
+          s.close(4001)
+        }
+    },
+  })
+  const files = require('./files').createFiles(auth, fileRoots)
+  const socketOrigin = origin.replace(/^http/, 'ws')
+  const policy =
+    "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src blob:; connect-src 'self' " +
+    socketOrigin +
+    "; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+  const ws = new WebSocketServer({ noServer: true, maxPayload: 131072 })
+  const server = http.createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Content-Security-Policy', policy)
+    const fail = () => res.writeHead(403).end()
+    if (req.headers.host !== url.host) return fail()
+    source.observe(req)
+    if (req.method === 'GET' && req.url.startsWith('/desk/download/')) {
+      if (
+        req.headers['sec-fetch-site'] &&
+        req.headers['sec-fetch-site'] !== 'same-origin' &&
+        req.headers['sec-fetch-site'] !== 'none'
+      )
+        return fail()
+      return files.handle(req, res)
+    }
+    if (req.method === 'GET' && req.url === '/desk/terminal-font.woff2') {
+      if (!miSans || !auth.get(req)) return fail()
+      res.writeHead(200, {
+        'Content-Type': 'font/woff2',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      })
+      return res.end(miSans)
+    }
+    if (req.method === 'GET' && serve(req.url, res)) return
+    if (req.method !== 'POST' || req.headers.origin !== origin) return fail()
+    if (!req.url.startsWith('/desk/')) return fail()
+    try {
+      if (
+        !fileRoots.length &&
+        (req.url.startsWith('/desk/files/') || req.url === '/desk/files-enable')
+      )
+        return fail()
+      if (req.url.startsWith('/desk/files/')) return await files.handle(req, res)
+      await auth.api(req, res, source.get(req))
+    } catch (err) {
+      console.error('Account request failed', err.code || err.name)
+      if (!res.headersSent) res.writeHead(500)
+      res.end()
+    }
+  })
+  function preview(socket) {
+    socket.on('message', function startBrowser(raw) {
+      if (socket.readyState !== 1) return
+      let m
+      try {
+        m = JSON.parse(raw)
+      } catch {
+        return socket.close(1008)
+      }
+      if (m?.type !== 'chrome') return socket.close(1008)
+      socket.off('message', startBrowser)
+      socket.send(
+        JSON.stringify({
+          type: 'services',
+          list: services.map(({ port, name, quick }) => ({ port, name, quick })),
+        })
+      )
+      try {
+        browser.attach(socket, { width: m.width, height: m.height }, stream(socket))
+      } catch (err) {
+        console.error('Browser start', err.code || err.name)
+        socket.close(4010)
+      }
+    })
+  }
+  const handlers = new Map([
+    ['/desk/term', terminal],
+    ['/desk/view', browser ? preview : null],
+  ])
+  server.on('upgrade', (req, s, head) => {
+    const session = auth.get(req),
+      handle = handlers.get(req.url)
+    if (!session || !handle || req.headers.origin !== origin || req.headers.host !== url.host)
+      return s.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+    if (!session.connect() || [...ws.clients].filter((c) => c.session === session).length >= 8)
+      return s.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n')
+    ws.handleUpgrade(req, s, head, (c) => {
+      const messages = bucket(240, 480),
+        bytes = bucket(6 * 1024 * 1024, 24 * 1024 * 1024)
+      c.on('message', (raw) => {
+        if (!auth.valid(session)) return c.close(4001)
+        if (!messages() || !bytes(raw.length)) {
+          auth.audit('连接频率受限', session)
+          c.close(1008)
+        }
+      })
+      c.session = session
+      c.on('error', () => c.terminate())
+      handle(c)
+    })
+  })
+  let ticks = 0
+  const timer = setInterval(() => {
+    auth.expire()
+    if (++ticks % 10) return
+    for (const s of ws.clients) {
+      if (s.session.expires <= Date.now()) s.close(4001)
+      else if (s.readyState === 1) s.ping()
+    }
+  }, 1000)
+  timer.unref()
+  async function stop() {
+    clearInterval(timer)
+    files.stop()
+    const closed = new Promise((resolve) => server.close(resolve))
+    for (const c of ws.clients) c.close(1001)
+    ws.close()
+    await Promise.all([closed, browser?.shutdown()])
+    auth.close()
+  }
+  return { server, stop, checkProxy: () => source.check(origin) }
+}
+module.exports = { createService }

@@ -1,0 +1,51 @@
+{
+  "name": "minidesk",
+  "version": "0.1.0",
+  "description": "A single-user, self-hosted tmux and Chrome workspace for macOS",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.cjs",
+    "test:browser": "node tests/browser.cjs",
+    "test:google": "CHECK_GOOGLE=1 node tests/browser.cjs",
+    "format": "prettier --write server.js src public tests scripts config package.json",
+    "format:check": "prettier --check server.js src public tests scripts config package.json",
+    "setup": "node scripts/setup.js",
+    "doctor": "node scripts/doctor.js",
+    "reset-password": "node scripts/reset-password.js",
+    "postinstall": "node scripts/prepare-pty.js",
+    "schema": "node scripts/schema.js",
+    "autostart": "node scripts/agent.js autostart",
+    "restart": "node scripts/agent.js restart",
+    "stop": "node scripts/agent.js stop",
+    "uninstall": "node scripts/agent.js uninstall",
+    "status": "node scripts/agent.js status",
+    "font": "node scripts/install-misans.js"
+  },
+  "keywords": [],
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
+    "@inquirer/prompts": "^8.8.2",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-unicode-graphemes": "^0.4.0",
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.1.0",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "ws": "^8.23.3",
+    "yazl": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prettier": "3.5.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24.24.0"
+  },
+  "allowScripts": {
+    "node-pty": true
+  }
+}
