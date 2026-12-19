@@ -2,8 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { once } = require('node:events')
 const { execFileSync } = require('node:child_process')
-const { fixture } = require('./helper.cjs')
-const { chromium } = require('playwright-core')
+const { fixture, launchClient } = require('./helper.cjs')
 const sharp = require('sharp')
 const pty = require('node-pty')
 const tmux = { executable: require('../src/config').findTool('tmux') }
@@ -61,7 +60,12 @@ test(
             {
               cols,
               rows,
-              env: { ...process.env, TERM: 'xterm-256color', LANG: 'en_US.UTF-8', TMUX: '' },
+              env: {
+                ...process.env,
+                TERM: 'xterm-256color',
+                LANG: process.platform === 'linux' ? 'C.UTF-8' : 'en_US.UTF-8',
+                TMUX: '',
+              },
             }
           )
           p.onData((s) => {
@@ -81,7 +85,7 @@ test(
     app.server.listen(29583, '127.0.0.1')
     await once(app.server, 'listening')
 
-    const b = await chromium.launch({ channel: 'chrome' })
+    const b = await launchClient()
     t.after(async () => {
       await b.close()
       await app.stop()
@@ -106,6 +110,10 @@ test(
         .locator('.paneLine')
         .evaluateAll((nodes) => nodes.slice(0, 14).map((e) => e.getBoundingClientRect().toJSON()))
       assert.equal(cells.length, lines.length)
+      const rendered = await page.locator('.xterm-rows > div').allTextContents()
+      for (let i = 0; i < lines.length; i++) {
+        assert.equal(rendered[i].split('│')[0].trimEnd().normalize(), lines[i].normalize())
+      }
       for (const cell of cells) assert.ok(Math.abs(cell.x - cells[0].x) < 0.5, JSON.stringify(cell))
       const first = cells[0],
         x = Math.round(first.x + first.width / 2),

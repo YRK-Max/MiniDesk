@@ -58,6 +58,20 @@ test('clean setup, permissions, disabled modules and live local password reset',
       if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600)
       assert.equal(fs.readFileSync(file).includes(first), false)
     }
+    if (process.platform === 'win32') {
+      const { powershell } = require('../src/platform')
+      assert.equal(
+        powershell(
+          `
+        $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
+        $acl=Get-Acl -LiteralPath $env:MD_PATH
+        $acl.AreAccessRulesProtected -and ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -eq $sid.Value)
+      `,
+          { MD_PATH: dir }
+        ),
+        'True'
+      )
+    }
     const c = load(target)
     if (process.platform === 'darwin')
       execFileSync('/usr/bin/plutil', ['-lint', '-'], { input: plist(target).content })

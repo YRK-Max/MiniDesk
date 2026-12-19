@@ -1,8 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { once } = require('node:events')
-const { fixture } = require('./helper.cjs')
-const { chromium } = require('playwright-core')
+const { fixture, launchClient } = require('./helper.cjs')
 const { createService } = require('../src/service')
 
 test('Shift input and terminal geometry on desktop and narrow displays', async (t) => {
@@ -23,7 +22,7 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
   })
   app.server.listen(29584, '127.0.0.1')
   await once(app.server, 'listening')
-  const browser = await chromium.launch({ channel: 'chrome' })
+  const browser = await launchClient()
   t.after(async () => {
     await browser.close()
     await app.stop()

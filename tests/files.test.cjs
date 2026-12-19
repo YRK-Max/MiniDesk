@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path')
-const { fixture } = require('./helper.cjs')
+const { fixture, launchClient } = require('./helper.cjs')
 const { once } = require('node:events')
 const { execFileSync } = require('node:child_process')
 function unzip(file, entry) {
@@ -150,7 +150,7 @@ test('Chrome file panel, native downloads and filtered ZIP', async (t) => {
   app.server.listen(29580, '127.0.0.1')
   await once(app.server, 'listening')
   t.after(() => app.stop())
-  const b = await require('playwright-core').chromium.launch({ channel: 'chrome' })
+  const b = await launchClient()
   t.after(() => b.close())
   const page = await b.newPage()
   page.setDefaultTimeout(5000)

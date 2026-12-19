@@ -23,4 +23,9 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm test
+      - run: npm run test:deploy
+      - if: runner.os == 'Windows'
+        run: npm run status
+        env:
+          MINIDESK_HOME: ${{ runner.temp }}\minidesk-ci
       - run: npm run test:browser

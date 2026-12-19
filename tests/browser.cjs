@@ -1,4 +1,3 @@
-const { chromium } = require('playwright-core')
 const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path'),
@@ -9,7 +8,7 @@ const http = require('node:http')
 const { createService } = require('../src/service')
 const { createBrowser } = require('../src/browser')
 const secret = crypto.randomBytes(18).toString('hex')
-const { fixture } = require('./helper.cjs')
+const { fixture, launchClient } = require('./helper.cjs')
 const origin = 'http://127.0.0.1:29576'
 const keys = []
 let app, b, page
@@ -52,7 +51,7 @@ async function run() {
   await new Promise((resolve) => fixtures.listen(0, '127.0.0.1', resolve))
   const local = '127.0.0.1:' + fixtures.address().port
   await launch()
-  b = await chromium.launch({ channel: 'chrome' })
+  b = await launchClient()
   page = await b.newPage({ viewport: { width: 1440, height: 900 } })
   page.on('pageerror', (e) => console.error('page error', e.message))
   page.on('console', (m) => {

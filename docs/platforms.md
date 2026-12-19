@@ -1,6 +1,6 @@
 # Windows、Linux 与 macOS 部署
 
-v0.2.0 的 Windows 和 Linux 适配处于预览阶段。当前已在 macOS 上执行测试，仓库包含三平台 CI 配置。跨平台测试中，路径解析和按键转换用各系统的样例验证，真实终端、浏览器和权限测试使用运行测试的主机。
+v0.2.1 已在 macOS 和 Debian 13 ARM64 虚拟机上验证。Debian 使用 Node.js 24.24、tmux 3.5a、systemd 用户服务及无头 Chromium 156。Windows 原生部署为预览功能，尚待真机验证。跨平台测试中，路径解析和按键转换用各系统的样例验证，真实终端、浏览器和权限测试使用运行测试的主机。
 
 所有平台使用 Node.js 24.24+ 和 npm。用普通账号把仓库放在本机可写目录。每台主机单独执行安装，避免跨平台复用 node_modules、账号库或 Chrome 用户目录。
 
@@ -36,7 +36,7 @@ npm run doctor
 npm start
 ```
 
-只有安装系统依赖需要管理员权限。不要以 root 身份运行 MiniDesk。安装向导默认使用当前账号的 ~/.minidesk。未发现 DISPLAY 和 WAYLAND_DISPLAY 时，浏览器使用无头模式。若浏览器包受沙箱限制无法访问用户目录，请使用可访问该目录的 Chrome 安装并指定 browser.executable。请保留浏览器沙箱。
+Debian 13 可运行 `sudo apt-get install -y chromium chromium-sandbox` 安装可选浏览器。只有安装系统依赖需要管理员权限。不要以 root 身份运行 MiniDesk。安装向导默认使用当前账号的 ~/.minidesk。未发现 DISPLAY 和 WAYLAND_DISPLAY 时，浏览器使用无头模式。若浏览器包受沙箱限制无法访问用户目录，请使用可访问该目录的 Chrome 安装并指定 browser.executable。请保留浏览器沙箱。
 
 支持 systemd 用户服务的环境可运行 npm run autostart。可用 `systemctl --user list-units 'minidesk-*'` 查看服务，使用 `journalctl --user -u 服务名` 查看日志。没有用户服务管理器时运行 npm start。断开网页不影响 tmux 会话，但重启服务或退出系统账号时系统可能会清理关联进程。
 

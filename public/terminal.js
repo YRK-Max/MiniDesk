@@ -185,14 +185,36 @@ export function stop() {
 }
 
 // xterm also replaces individual rows on selection and focus changes.
-// Keep the original text intact for copying and mark only isolated rule cells.
+// Some tmux versions use the same color for the pane border and nearby text.
+// xterm then combines both into a single span. Preserve the original text for selection.
 function bindPaneLines(host) {
   const rows = host.querySelector('.xterm-rows')
   if (!rows) return
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       for (const cell of record.addedNodes) {
-        if (cell.nodeName === 'SPAN' && cell.textContent === '│') cell.classList.add('paneLine')
+        if (
+          cell.nodeName !== 'SPAN' ||
+          cell.childElementCount ||
+          cell.classList.contains('paneLine')
+        )
+          continue
+        const text = cell.textContent
+        if (!text.includes('│')) continue
+        if (text === '│') {
+          cell.classList.add('paneLine')
+          continue
+        }
+        const parts = text.split('│')
+        const content = document.createDocumentFragment()
+        content.append(parts[0])
+        for (const part of parts.slice(1)) {
+          const rule = document.createElement('span')
+          rule.className = 'paneLine'
+          rule.textContent = '│'
+          content.append(rule, part)
+        }
+        cell.replaceChildren(content)
       }
     }
   })

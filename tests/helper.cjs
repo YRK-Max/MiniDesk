@@ -5,4 +5,9 @@ async function fixture(password, file) {
   if (!readAccount(store.db)) await initialize(store.db, 'tester', password)
   return { store }
 }
-module.exports = { fixture }
+async function launchClient() {
+  const executablePath = require('../src/config').findTool('chrome')
+  if (!executablePath) throw Error('Tests require Chrome or Chromium')
+  return require('playwright-core').chromium.launch({ executablePath })
+}
+module.exports = { fixture, launchClient }

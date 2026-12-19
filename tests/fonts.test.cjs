@@ -1,8 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { once } = require('node:events')
-const { fixture } = require('./helper.cjs')
-const { chromium } = require('playwright-core')
+const { fixture, launchClient } = require('./helper.cjs')
 const { createService } = require('../src/service')
 test('JetBrainsMono NF and Noto Sans SC render the UI, Han and Nerd Font terminal cells after a slow load', async (t) => {
   const origin = 'http://127.0.0.1:29581',
@@ -18,7 +17,7 @@ test('JetBrainsMono NF and Noto Sans SC render the UI, Han and Nerd Font termina
   app.server.listen(29581, '127.0.0.1')
   await once(app.server, 'listening')
   t.after(() => app.stop())
-  const b = await chromium.launch({ channel: 'chrome' })
+  const b = await launchClient()
   t.after(() => b.close())
   const page = await b.newPage()
   page.setDefaultTimeout(6000)

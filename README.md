@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | macOS | tmux | LaunchAgent | 本机测试通过 |
 | Windows 11 | PowerShell / ConPTY | 任务计划程序 | 预览 |
-| Linux | tmux | systemd 用户服务 | 预览 |
+| Linux | tmux | systemd 用户服务 | Debian 13 ARM64 虚拟机测试通过 |
 
 先按[各平台安装指南](docs/platforms.md)准备 Node.js 24.24+、npm 和系统依赖。Windows 原生终端断开后会结束当前会话，需要 tmux 时可使用 WSL2。Linux 无桌面环境自动使用无头 Chrome。下载源码包后解压进入项目目录，或克隆仓库后进入目录。
 
