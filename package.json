@@ -1,6 +1,6 @@
 {
   "name": "minidesk",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "A single-user, self-hosted terminal and Chrome workspace for macOS, Windows and Linux",
   "main": "server.js",
   "scripts": {
@@ -21,7 +21,10 @@
     "uninstall": "node scripts/agent.js uninstall",
     "status": "node scripts/agent.js status",
     "font": "node scripts/install-misans.js",
-    "test:deploy": "node tests/deployment.cjs"
+    "test:deploy": "node tests/deployment.cjs",
+    "launch": "node scripts/launch.js",
+    "setup:web": "node scripts/web-setup.js",
+    "release:local": "node scripts/release.js"
   },
   "keywords": [],
   "license": "MIT",

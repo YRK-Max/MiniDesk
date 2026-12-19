@@ -1,3 +1,4 @@
+import { bindPreferences } from './preferences.js'
 import { $, post } from './shared.js'
 function time(value) {
   return new Date(value).toLocaleString('zh-CN', { hour12: false })
@@ -34,6 +35,7 @@ export function bindSecurity(expired) {
   const settings = $('settings'),
     confirm = $('confirmAction'),
     form = $('verifyAction')
+  const tabs = bindPreferences(request, expired)
   let pending
   async function refresh() {
     $('securityError').textContent = ''
@@ -117,11 +119,12 @@ export function bindSecurity(expired) {
       )
       if (r.status === 401) return expired()
       if (!r.ok) {
-        $('actionError').textContent = failure(r)
+        $('actionError').textContent = r.status === 422 ? (await r.json()).error : failure(r)
         return
       }
       confirm.close()
       if (action === 'password') return expired()
+      if (action === 'configure') return tabs('options', true)
       await refresh()
     } catch {
       $('actionError').textContent = '请求失败，请检查连接。'
@@ -132,6 +135,7 @@ export function bindSecurity(expired) {
   }
   confirm.onclose = () => form.reset()
   $('security').onclick = () => {
+    tabs('accountSettings')
     settings.showModal()
     refresh()
   }

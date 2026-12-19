@@ -4,18 +4,14 @@ const { createBrowser } = require('./browser')
 const { terminal } = require('./terminal')
 const { openStore } = require('./security/store')
 
-function main() {
+async function main(target = paths()) {
   process.umask(0o077)
   if (process.getuid?.() === 0) throw Error('请用普通用户启动，禁止 root')
-  const target = paths(),
-    c = load(target),
+  const c = load(target),
     bin = tools(c)
   const fileRoots = c.files.enabled ? c.files.roots : []
-  for (const entry of fileRoots) {
-    const real = require('node:fs').realpathSync(entry.path)
-    if (real !== entry.path || !require('node:fs').statSync(real).isDirectory())
-      throw Error('请使用实际目录的规范路径')
-  }
+  const { preferences, checkFolders } = require('./preferences')
+  checkFolders(c)
   const font = require('node:path').join(target.dir, 'MiSans-Regular.woff2')
   const fs = require('node:fs')
   const miSans = fs.existsSync(font) && fs.lstatSync(font).isFile() ? fs.readFileSync(font) : null
@@ -26,6 +22,7 @@ function main() {
     deviceName: c.deviceName,
     fontSize: c.terminal.fontSize,
     security: {
+      preferences: preferences(target, c),
       store: openStore(target.database),
       idleMs: c.security.idleMinutes * 60000,
       ttlMs: c.security.sessionHours * 3600000,
@@ -48,15 +45,16 @@ function main() {
         })
       : null,
   })
-  app.server.on('error', (err) => {
-    console.error('无法启动服务', err.code)
-    process.exitCode = 1
-  })
-  app.server.listen(c.server.port, '127.0.0.1', () => {
-    console.log('MiniDesk ' + c.origin + '/desk/')
-    if (fileRoots.length) require('./files/access').checkRoots(fileRoots)
-    app.checkProxy()
-  })
+  try {
+    app.server.listen(c.server.port, '127.0.0.1')
+    await require('node:events').once(app.server, 'listening')
+  } catch (error) {
+    await app.stop()
+    throw error
+  }
+  console.log('MiniDesk ' + c.origin + '/desk/')
+  if (fileRoots.length) require('./files/access').checkRoots(fileRoots)
+  app.checkProxy()
   let stopping = false
   async function stop() {
     if (stopping) return
@@ -68,9 +66,4 @@ function main() {
   process.once('SIGTERM', stop)
   process.once('SIGINT', stop)
 }
-try {
-  main()
-} catch (e) {
-  console.error('MiniDesk:', e.message)
-  process.exitCode = 1
-}
+module.exports = { main }

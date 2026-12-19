@@ -63,7 +63,7 @@
     <button id="new">新窗口</button>
     <button id="chrome">浏览器</button>
     <button id="files">文件</button>
-    <button id="security">安全设置</button>
+    <button id="security">设置</button>
     <button id="logout">退出</button>
   </header>
   <main hidden>
@@ -161,28 +161,87 @@
   <script type="module" src="app.js"></script>
   <dialog id="settings" aria-labelledby="settingsTitle">
     <div class="securityHead">
-      <h2 id="settingsTitle">安全设置</h2>
+      <h2 id="settingsTitle">系统设置</h2>
       <button id="dismiss">关闭</button>
     </div>
-    <div id="securitySummary"></div>
-    <small id="fontCredit">界面字体 · Geist　终端字体 · JetBrainsMono NF 与 Noto Sans SC</small>
-    <div class="securityHead">
-      <h3>在线设备</h3>
-      <button id="revokeOthers">注销其他设备</button>
-    </div>
-    <div id="devices"></div>
-    <section>
-      <h3>临时限制</h3>
-      <div id="blocks"></div>
-    </section>
-    <section>
+    <nav id="settingsTabs" hidden aria-label="设置分类">
+      <button data-page="accountSettings" class="on">账号安全</button>
+      <button data-page="options">工作台</button>
+      <button data-page="runtime">运行状态</button>
+    </nav>
+    <div id="accountSettings">
+      <div id="securitySummary"></div>
+      <small id="fontCredit">界面字体 · Geist　终端字体 · JetBrainsMono NF 与 Noto Sans SC</small>
       <div class="securityHead">
-        <h3>最近安全事件</h3>
-        <button id="refreshSecurity">刷新</button>
+        <h3>在线设备</h3>
+        <button id="revokeOthers">注销其他设备</button>
       </div>
-      <div id="events"></div>
-    </section>
-    <button id="changePassword">修改密码</button>
+      <div id="devices"></div>
+      <section>
+        <h3>临时限制</h3>
+        <div id="blocks"></div>
+      </section>
+      <section>
+        <div class="securityHead">
+          <h3>最近安全事件</h3>
+          <button id="refreshSecurity">刷新</button>
+        </div>
+        <div id="events"></div>
+      </section>
+      <button id="changePassword">修改密码</button>
+    </div>
+    <form id="options" hidden>
+      <div class="optionGrid">
+        <label>
+          设备名称
+          <input id="deviceName" maxlength="64" required />
+        </label>
+        <label>
+          终端字号（px）
+          <input id="fontSize" type="number" min="10" max="32" required />
+        </label>
+      </div>
+      <h3>工作台功能</h3>
+      <label class="settingSwitch">
+        <input type="checkbox" id="allowTerminal" />
+        终端
+      </label>
+      <label class="settingSwitch">
+        <input type="checkbox" id="allowBrowser" />
+        独立浏览器
+      </label>
+      <label class="settingSwitch">
+        <input type="checkbox" id="allowFiles" />
+        只读下载
+      </label>
+      <p id="folderSummary"></p>
+      <h3>登录限制</h3>
+      <div class="optionGrid limits">
+        <label>
+          空闲分钟
+          <input id="idleMinutes" type="number" min="1" max="1440" required />
+        </label>
+        <label>
+          有效小时
+          <input id="sessionHours" type="number" min="1" max="168" required />
+        </label>
+        <label>
+          设备上限
+          <input id="maxSessions" type="number" min="1" max="10" required />
+        </label>
+      </div>
+      <p id="pending" role="status"></p>
+      <button class="primary" id="saveOptions">保存设置</button>
+    </form>
+    <div id="runtime" hidden>
+      <div class="securityHead">
+        <h3>主机概览</h3>
+        <button id="refreshRuntime">刷新</button>
+      </div>
+      <div id="metrics"></div>
+      <dl id="modules"></dl>
+      <small>内存为 MiniDesk 服务进程的驻留内存，不含终端与浏览器子进程。</small>
+    </div>
     <p id="securityError" role="status"></p>
   </dialog>
   <dialog id="confirmAction" aria-labelledby="actionTitle">

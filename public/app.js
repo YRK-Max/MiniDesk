@@ -39,6 +39,7 @@ function begin({ remaining, workspace }) {
   if (active) return
   active = true
   deadline = Date.now() + remaining
+  $('settingsTabs').hidden = !workspace.settings
   start(workspace)
   cover(document.hidden)
 }

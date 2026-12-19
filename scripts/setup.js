@@ -1,36 +1,9 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { parseArgs } = require('node:util')
-const { defaults, paths, directory, findTool, validate, tools } = require('../src/config')
-const { openStore } = require('../src/security/store')
-const { initialize } = require('../src/security/password')
+const { defaults, paths, findTool, validate, tools } = require('../src/config')
+const { install } = require('../src/install')
 const { newPassword, run, checkPort } = require('./common')
-
-async function install(target, c, username, password) {
-  directory(target)
-  const temp = fs.mkdtempSync(path.join(target.dir, '.setup-'))
-  const file = path.join(temp, 'config.json'),
-    dbPath = path.join(temp, 'security.sqlite')
-  try {
-    const { db } = openStore(dbPath)
-    try {
-      await initialize(db, username, password)
-    } finally {
-      db.close()
-    }
-    fs.writeFileSync(file, JSON.stringify(c, null, 2) + '\n', { mode: 0o600 })
-    // Exclusive creation protects existing credentials, even with concurrent setup.
-    fs.linkSync(dbPath, target.database)
-    try {
-      fs.linkSync(file, target.file)
-    } catch (err) {
-      fs.unlinkSync(target.database)
-      throw err
-    }
-  } finally {
-    fs.rmSync(temp, { recursive: true, force: true })
-  }
-}
 async function setup() {
   const { values: v } = parseArgs({
     options: {
@@ -85,7 +58,7 @@ async function setup() {
   if (
     !batch &&
     require('./agent').available() &&
-    (await confirm({ message: '现在启动并在登录系统 时自动运行？', default: false }))
+    (await confirm({ message: '现在启动并在登录系统时自动运行？', default: false }))
   ) {
     try {
       await require('./agent').manage('autostart')
@@ -96,4 +69,3 @@ async function setup() {
   } else console.log('初始化完成。运行 npm start 后打开 ' + checked.origin + '/desk/')
 }
 if (require.main === module) run(setup)
-module.exports = { install }

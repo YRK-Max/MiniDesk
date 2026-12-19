@@ -8,6 +8,7 @@ function createAuth({
   store,
   maxSessions = 2,
   workspace,
+  preferences,
   idleMs = 900000,
   ttlMs = 8 * 3600000,
   onRevoke,
@@ -62,7 +63,11 @@ function createAuth({
     return valid(s) ? s : null
   }
   function remaining(s) {
-    return { workspace, remaining: Math.min(s.expires, s.active + idleMs) - Date.now(), idleMs }
+    return {
+      workspace: { ...workspace, settings: !!preferences },
+      remaining: Math.min(s.expires, s.active + idleMs) - Date.now(),
+      idleMs,
+    }
   }
   function signIn(res, old, client) {
     expire()
@@ -113,7 +118,11 @@ function createAuth({
       limits.success(key)
       if (login) return signIn(res, s, client)
       if (!valid(s)) return respond(res, 401)
-      if (action === 'files-enable') {
+      if (action === 'configure') {
+        const error = preferences.save(data)
+        if (error) return respond(res, 422, { error })
+        audit('已更新系统设置', s)
+      } else if (action === 'files-enable') {
         s.filesEnabled = true
         audit('文件访问已验证', s)
       } else if (action === 'password') {
@@ -161,6 +170,8 @@ function createAuth({
     }
     if (action === 'activity') s.active = Date.now()
     if (action === 'activity' || action === 'check') return respond(res, 200, remaining(s))
+    if (action === 'preferences' && preferences) return respond(res, 200, preferences.read())
+    if (action === 'configure' && preferences) return protectedAction(req, res, s, client, action)
     if (action === 'security') {
       expire()
       const devices = [...sessions.values()].map(({ id, source, device, created, active }) => ({

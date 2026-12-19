@@ -1,0 +1,98 @@
+.setup {
+  background:
+    radial-gradient(ellipse at 50% 38%, #1b302e, transparent 65%),
+    radial-gradient(#2d3939 0.7px, transparent 1px) 0 0/20px 20px,
+    #101416;
+  padding: 24px 0;
+  overflow: auto;
+  color-scheme: dark;
+}
+#wizard {
+  width: min(92%, 480px);
+  padding: clamp(20px, 5vw, 36px);
+  box-shadow: 0 25px 75px #0005;
+}
+.topline,
+.actions,
+.track,
+.columns,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.topline {
+  justify-content: space-between;
+  font-size: 12px;
+  color: #a8bcb8;
+}
+.track {
+  margin: 27px 0;
+  gap: 5px;
+}
+.track i {
+  height: 3px;
+  flex: 1;
+  background: #91eac0;
+  border-radius: 8px;
+}
+.track #progress {
+  background: #364347;
+}
+.track #progress.active {
+  background: #91eac0;
+}
+#wizard small {
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  color: #91eac0;
+}
+#wizard h1 {
+  margin: 5px 0;
+  font-size: 24px;
+}
+#wizard p {
+  margin: 4px 0 22px;
+}
+#wizard input {
+  padding: 10px 12px;
+  margin: 6px 0 16px;
+  accent-color: #91eac0;
+}
+#wizard input:focus {
+  outline: 1px solid #91eac0;
+}
+#wizard .toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.toggle {
+  padding: 12px 0;
+  border-top: 1px solid #303c40;
+}
+.columns label {
+  min-width: 0;
+  flex: 2;
+}
+.columns label:last-child {
+  flex: 1;
+}
+#wizard #notice {
+  color: #ffb596;
+  overflow-wrap: anywhere;
+}
+#notice:empty {
+  display: none;
+}
+.actions {
+  margin-top: 12px;
+}
+#back {
+  white-space: nowrap;
+  padding: 11px 18px;
+}
+#wizard button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}

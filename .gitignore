@@ -16,3 +16,5 @@ config/local.json
 .DS_Store
 coverage/
 public/fonts/misans*
+
+dist/

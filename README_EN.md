@@ -4,7 +4,11 @@
 
 MiniDesk is a single-user, self-hosted workspace for macOS, Windows 11 and Linux. Tested on macOS and a Debian 13 ARM64 VM. Native Windows remains a preview target. It provides a terminal, an optional dedicated Chrome session and opt-in read-only downloads.
 
-Install Node.js 24.24 or newer and npm. Use tmux on macOS and Linux. On Debian or Ubuntu install tmux, python3, build-essential and lsof. Linux uses headless Chrome when no desktop display is detected. On Windows use a local NTFS data directory and npm.cmd. The native PowerShell session ends on disconnect. Install inside WSL2 for persistent tmux sessions. Background startup uses LaunchAgent, systemd user services or Windows Task Scheduler. Chrome is optional for normal use. Open the repository or extracted source directory in a terminal and run the following as a non-root user.
+Install Node.js 24.24 or newer and npm. Use tmux on macOS and Linux. On Debian or Ubuntu install tmux, python3, build-essential and lsof. Linux uses headless Chrome when no desktop display is detected. On Windows use a local NTFS data directory and npm.cmd. The native PowerShell session ends on disconnect. Install inside WSL2 for persistent tmux sessions. Background startup uses LaunchAgent, systemd user services or Windows Task Scheduler. Chrome is optional for normal use. Open the repository or extracted source directory in a terminal as a non-root user.
+
+Run `npm run launch` to install project dependencies and start the workspace. On first use open the private one-time link on the host within ten minutes. Existing installations start directly. The Settings dialog includes account security, workspace configuration and runtime metrics. Changes to workspace configuration require password verification and a service restart. Manage shared folders and new remote access permissions on the host.
+
+For a headless installation use the CLI wizard.
 
 ```sh
 npm ci

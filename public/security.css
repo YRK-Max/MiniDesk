@@ -132,3 +132,107 @@ dialog button:disabled,
 #verifyAction .securityHead {
   margin-top: 12px;
 }
+#settingsTabs {
+  display: flex;
+  gap: 6px;
+  margin: 18px 0 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #354043;
+}
+#settingsTabs button {
+  flex: 1;
+  padding: 7px 5px;
+}
+#options {
+  background: transparent;
+  padding: 0;
+  width: 100%;
+  border: 0;
+}
+#options input {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  accent-color: #91eac0;
+}
+.optionGrid,
+#metrics {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+}
+.optionGrid label {
+  min-width: 0;
+  color: #bccdcb;
+  font-size: 13px;
+}
+.optionGrid.limits,
+#metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.settingSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 14px;
+}
+#options .settingSwitch input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+#folderSummary,
+#pending,
+#runtime small {
+  color: #98adaa;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+#pending.changed {
+  color: #91eac0;
+}
+#metrics {
+  margin: 12px 0;
+}
+#metrics div {
+  border-radius: 10px;
+  background: #10191b;
+  padding: 12px;
+}
+#metrics dd {
+  font-size: 18px;
+  color: #98efc6;
+  font-weight: 600;
+  margin: 4px 0 0;
+}
+#settings dt {
+  font-size: 12px;
+  color: #afbfbd;
+}
+#modules div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid #2b393c;
+}
+#modules dd {
+  margin: 0;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  #settings {
+    padding: 16px;
+  }
+  #metrics {
+    gap: 5px;
+  }
+  #metrics div {
+    padding: 7px;
+  }
+  #metrics dd {
+    font-size: 14px;
+  }
+  .settingSwitch {
+    margin: 4px 7px 4px 0;
+  }
+}
