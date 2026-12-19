@@ -30,8 +30,25 @@ function plist(target) {
 </dict></plist>\n`
   return { label, file, content }
 }
+function available() {
+  return (
+    process.platform === 'darwin' ||
+    process.platform === 'win32' ||
+    (process.platform === 'linux' && require('./systemd').available())
+  )
+}
 async function manage(action) {
-  if (process.platform !== 'darwin') throw Error('后台管理仅支持 macOS')
+  if (!['autostart', 'restart', 'stop', 'status', 'uninstall'].includes(action))
+    throw Error('未知操作')
+  if (process.platform !== 'darwin') {
+    if (!available()) throw Error('未检测到可用的用户后台服务，请使用 npm start')
+    const target = paths()
+    if (['autostart', 'restart'].includes(action)) tools(load(target))
+    return require(process.platform === 'linux' ? './systemd' : './windows-task').manage(
+      action,
+      target
+    )
+  }
   const target = paths(),
     { label, file, content } = plist(target)
   const domain = 'gui/' + process.getuid(),
@@ -81,4 +98,4 @@ async function manage(action) {
   console.log('已提交给 launchd，运行 npm run status 查看状态')
 }
 if (require.main === module) run(() => manage(process.argv[2]))
-module.exports = { plist, manage }
+module.exports = { plist, manage, available }

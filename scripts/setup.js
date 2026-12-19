@@ -68,7 +68,10 @@ async function setup() {
       !!findTool('chrome') &&
       (await confirm({ message: '启用独立远程 Chrome？', default: false })))
   if (!batch && c.browser.enabled)
-    c.terminal.enabled = await confirm({ message: '启用 tmux 终端？', default: true })
+    c.terminal.enabled = await confirm({
+      message: '启用 ' + require('../src/platform').terminalName + ' 终端？',
+      default: true,
+    })
   if (!batch && (await confirm({ message: '开放一个只读下载目录？', default: false }))) {
     const folder = fs.realpathSync(await input({ message: '文件夹的完整路径' }))
     if (!fs.statSync(folder).isDirectory()) throw Error('需要目录')
@@ -81,10 +84,14 @@ async function setup() {
   await install(target, c, username, password)
   if (
     !batch &&
-    process.platform === 'darwin' &&
-    (await confirm({ message: '现在启动并在登录 Mac 时自动运行？', default: false }))
+    require('./agent').available() &&
+    (await confirm({ message: '现在启动并在登录系统 时自动运行？', default: false }))
   ) {
-    await require('./agent').manage('autostart')
+    try {
+      await require('./agent').manage('autostart')
+    } catch (e) {
+      throw Error('账号和配置已创建。后台启动失败，可运行 npm start 前台启动。' + e.message)
+    }
     console.log('打开 ' + checked.origin + '/desk/')
   } else console.log('初始化完成。运行 npm start 后打开 ' + checked.origin + '/desk/')
 }

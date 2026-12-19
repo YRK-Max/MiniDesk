@@ -36,7 +36,8 @@ test('strict configuration and safe defaults', () => {
   assert.throws(() => paths(root))
 })
 test('clean setup, permissions, disabled modules and live local password reset', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-setup-'))
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'md-setup-'))
+  const dir = path.join(parent, 'state')
   const target = paths(dir)
   const run = (name, input, args = []) =>
     spawnSync(process.execPath, ['scripts/' + name + '.js', '--password-stdin', ...args], {
@@ -54,7 +55,7 @@ test('clean setup, permissions, disabled modules and live local password reset',
     assert.equal(r.status, 0, r.stderr)
     assert.notEqual(setup().status, 0)
     for (const file of [target.database, target.file]) {
-      assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+      if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600)
       assert.equal(fs.readFileSync(file).includes(first), false)
     }
     const c = load(target)
@@ -90,6 +91,6 @@ test('clean setup, permissions, disabled modules and live local password reset',
       await app.stop()
     }
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(parent, { recursive: true, force: true })
   }
 })

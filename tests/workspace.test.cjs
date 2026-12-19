@@ -36,6 +36,9 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
   await page.fill('#key', password)
   await page.click('#login button')
   await page.waitForSelector('#status.good')
+  for (const id of ['#new', '#tmuxHint'])
+    assert.equal(await page.locator(id).evaluate((el) => el.hidden), process.platform === 'win32')
+  assert.ok((await page.textContent('#status')).includes(require('../src/platform').terminalName))
   await page.waitForFunction(() =>
     document.querySelector('.xterm-rows > div:last-child')?.textContent.includes('Last line')
   )

@@ -25,6 +25,7 @@ function createService({
     secure,
     workspace: {
       miSans: !!miSans,
+      terminalName: require('./platform').terminalName,
       deviceName,
       fontSize,
       terminal: !!terminal,

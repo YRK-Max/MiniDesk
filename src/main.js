@@ -34,7 +34,11 @@ function main() {
     fileRoots,
     terminal: c.terminal.enabled
       ? (ws) =>
-          terminal(ws, { executable: bin.tmux, session: c.terminal.session, socket: target.socket })
+          terminal(ws, {
+            executable: bin.powershell || bin.tmux,
+            session: c.terminal.session,
+            socket: target.socket,
+          })
       : null,
     browser: c.browser.enabled
       ? createBrowser(target.profile, {

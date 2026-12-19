@@ -2,13 +2,19 @@
 
 [English](README_EN.md) · [配置](docs/configuration.md) · [远程部署](docs/deployment.md) · [排障](docs/troubleshooting.md) · [安全](SECURITY.md)
 
-在浏览器里连接自己的 Mac。终端使用 tmux 保留会话，可以按需启用独立 Chrome、快捷服务和只读文件下载。
+在浏览器里连接自己的电脑。支持 macOS、Windows 和 Linux，可以按需启用独立 Chrome、快捷服务和只读文件下载。
 
-**每位使用者在自己的 Mac 上部署一份。** 请分享源码，不要共享账号、私人配置或运行数据。终端拥有启动服务的 macOS 用户权限。建议使用单独的普通用户。
+**每位使用者在自己的电脑上部署一份。** 请分享源码，不要共享账号、私人配置或运行数据。终端拥有启动服务的系统账号权限。建议使用单独的普通用户。
 
-## 在 Mac 上开始
+## 选择部署系统
 
-准备 Node.js 24.24 或更新版本和 npm。默认终端需要 tmux，远程浏览器需要安装 Google Chrome 并登录 macOS 图形桌面。已有 Homebrew 时可以用 `brew install tmux`。下载源码包后解压进入项目目录，或克隆仓库后进入目录。
+| 服务端 | 终端 | 登录自启 | 验证状态 |
+| --- | --- | --- | --- |
+| macOS | tmux | LaunchAgent | 本机测试通过 |
+| Windows 11 | PowerShell / ConPTY | 任务计划程序 | 预览 |
+| Linux | tmux | systemd 用户服务 | 预览 |
+
+先按[各平台安装指南](docs/platforms.md)准备 Node.js 24.24+、npm 和系统依赖。Windows 原生终端断开后会结束当前会话，需要 tmux 时可使用 WSL2。Linux 无桌面环境自动使用无头 Chrome。下载源码包后解压进入项目目录，或克隆仓库后进入目录。
 
 ```sh
 npm ci
@@ -28,7 +34,7 @@ npm start
 
 ## 日常使用
 
-- 拖选终端文字自动复制，Ctrl+Enter 发送换行。tmux 使用独立服务，Ctrl+B 后按数字切换窗口。
+- 拖选终端文字自动复制，Ctrl+Enter 发送换行。macOS 和 Linux 的 tmux 使用独立服务，Ctrl+B 后按数字切换窗口。
 - 启用浏览器后输入端口、主机名或网址。localhost 指部署主机。浏览器有自己的用户目录，同一账号的客户端共用该目录。
 - 启用文件功能后，本次登录首次打开时需复验密码。支持普通文件、单段续传、文件夹及多选 ZIP。文件模块和网页的上传下载是独立功能。
 - 通过安全设置修改密码、管理会话、查看事件。忘记密码可在部署主机运行 `npm run reset-password`，已登录设备将下线。
@@ -39,14 +45,14 @@ npm start
 | --- | --- |
 | `npm run doctor` | 在启动前检查依赖、配置、账号和端口 |
 | `npm start` | 前台启动，Ctrl+C 停止 |
-| `npm run autostart` | 安装或更新当前用户的 macOS LaunchAgent，立即启动并在登录桌面后自动启动 |
-| `npm run status` | 查看 LaunchAgent 状态 |
-| `npm run stop` | 卸载当前会话中的后台任务，保留登录自启配置 |
+| `npm run autostart` | 为当前用户安装或更新后台任务，立即启动并在登录时自启 |
+| `npm run status` | 查看后台任务状态 |
+| `npm run stop` | 停止当前后台任务，保留登录自启配置 |
 | `npm run restart` | 重载已安装的后台任务 |
-| `npm run uninstall` | 移除后台任务和 plist，保留账号、配置、tmux 和用户数据 |
+| `npm run uninstall` | 移除后台任务，保留账号、配置和用户数据 |
 
 升级前保存 Chrome 中未提交的内容并停止服务。更新源码，重新执行 `npm ci`，再以前台或后台方式启动。代码路径或 Node 路径改变后重新执行 `npm run autostart`。不要在升级时重新初始化账号。
 
 ## 开发与许可
 
-源代码采用 [MIT](LICENSE)。字体保留各自的[许可与说明](docs/fonts.md)。阅读[贡献指南](CONTRIBUTING.md)了解测试环境。当前支持 macOS 服务端，客户端建议使用桌面 Chrome 或 Edge。
+源代码采用 [MIT](LICENSE)。字体保留各自的[许可与说明](docs/fonts.md)。阅读[贡献指南](CONTRIBUTING.md)了解测试环境。客户端建议使用桌面 Chrome 或 Edge。

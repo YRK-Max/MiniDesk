@@ -1,13 +1,13 @@
 {
   "name": "minidesk",
-  "version": "0.1.0",
-  "description": "A single-user, self-hosted tmux and Chrome workspace for macOS",
+  "version": "0.2.0",
+  "description": "A single-user, self-hosted terminal and Chrome workspace for macOS, Windows and Linux",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "test": "node --test tests/*.test.cjs",
     "test:browser": "node tests/browser.cjs",
-    "test:google": "CHECK_GOOGLE=1 node tests/browser.cjs",
+    "test:google": "node tests/browser.cjs --google",
     "format": "prettier --write server.js src public tests scripts config package.json",
     "format:check": "prettier --check server.js src public tests scripts config package.json",
     "setup": "node scripts/setup.js",

@@ -1,6 +1,9 @@
 const clamp = (n, a, b) => Math.max(a, Math.min(b, Math.round(Number(n) || 0)))
 const wheelDelta = (n) => Math.max(-2400, Math.min(2400, Number(n) || 0))
 
+function hostKey(key, platform = process.platform) {
+  return platform === 'darwin' ? key : key.replace(/^Meta[+]/, 'Control+')
+}
 function createInput({ frames, capture, warn, send }) {
   let held = false
   function release(p) {
@@ -11,7 +14,7 @@ function createInput({ frames, capture, warn, send }) {
     if (m.type === 'inputText' && typeof m.text === 'string') {
       await p.keyboard.insertText(m.text)
     } else if (m.type === 'press' && typeof m.key === 'string' && m.key.length <= 32) {
-      await p.keyboard.press(m.key)
+      await p.keyboard.press(hostKey(m.key))
     } else if (m.type === 'copy') {
       for (const frame of p.frames()) {
         const text = await frame
@@ -63,4 +66,4 @@ function createInput({ frames, capture, warn, send }) {
   }
   return { handle, release }
 }
-module.exports = { createInput }
+module.exports = { createInput, hostKey }

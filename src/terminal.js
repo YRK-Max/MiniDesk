@@ -1,7 +1,9 @@
 const { redact } = require('./security/redact')
+const { windows } = require('./platform')
+const os = require('node:os')
 const pty = require('node-pty')
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.floor(Number(v) || 0)))
-function terminal(c, tmux) {
+function terminal(c, backend) {
   let p
   c.on('message', (raw) => {
     if (c.readyState !== 1) return
@@ -15,17 +17,19 @@ function terminal(c, tmux) {
           ...process.env,
           TERM: 'xterm-256color',
           COLORTERM: 'truecolor',
-          LANG: 'en_US.UTF-8',
+          LANG: process.platform === 'linux' ? 'C.UTF-8' : 'en_US.UTF-8',
         }
         delete env.TMUX
         delete env.TMUX_PANE
         p = pty.spawn(
-          tmux.executable,
-          ['-L', tmux.socket, 'new-session', '-A', '-s', tmux.session],
+          backend.executable,
+          windows
+            ? ['-NoLogo']
+            : ['-L', backend.socket, 'new-session', '-A', '-s', backend.session],
           {
             cols,
             rows,
-            cwd: env.HOME,
+            cwd: os.homedir(),
             env,
             name: 'xterm-256color',
           }

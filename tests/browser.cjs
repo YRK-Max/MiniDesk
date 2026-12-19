@@ -147,7 +147,7 @@ async function run() {
   }
   await page.click('#tabs>div:last-child button:last-child')
   console.log('tab switch scroll, reverse and click pixels ok')
-  if (process.env.CHECK_GOOGLE === '1') {
+  if (process.env.CHECK_GOOGLE === '1' || process.argv.includes('--google')) {
     await page.selectOption('#engine', 'home')
     await go('hello')
     await page.waitForFunction(() =>

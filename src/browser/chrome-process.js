@@ -1,6 +1,18 @@
 'use strict'
+const { windows, powershell } = require('../platform')
+function headless(platform = process.platform, env = process.env) {
+  return platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY
+}
+function checkListeners(listeners, port) {
+  if (
+    !listeners.length ||
+    listeners.some((line) => line !== 'n127.0.0.1:' + port && line !== 'n[::1]:' + port)
+  )
+    throw Error('Chrome 控制接口未限定在本机')
+}
 const { chromium } = require('playwright-core')
-const { spawn, execFileSync } = require('node:child_process')
+const { spawn, execFile } = require('node:child_process')
+const runFile = require('node:util').promisify(execFile)
 const net = require('node:net')
 const { setTimeout: delay } = require('node:timers/promises')
 
@@ -17,6 +29,7 @@ async function startChrome(profile, { chrome, lsof }) {
     chrome,
     [
       '--user-data-dir=' + profile,
+      ...(headless() ? ['--headless=new'] : []),
       '--no-first-run',
       '--no-default-browser-check',
       '--window-size=1180,830',
@@ -69,18 +82,30 @@ async function startChrome(profile, { chrome, lsof }) {
     }
     if (!endpoint || !running()) throw Error('专用 Chrome 未能启动')
     // Only connect to the loopback socket belonging to this dedicated Chrome.
-    const listeners = execFileSync(
-      lsof,
-      ['-nP', '-a', '-p', String(proc.pid), '-iTCP:' + port, '-sTCP:LISTEN', '-Fn'],
-      { encoding: 'utf8', timeout: 3000 }
-    )
-      .split('\n')
-      .filter((line) => line.startsWith('n'))
-    if (
-      !listeners.length ||
-      listeners.some((line) => line !== 'n127.0.0.1:' + port && line !== 'n[::1]:' + port)
-    )
-      throw Error('Chrome 控制接口未限定在本机')
+    const listeners = windows
+      ? (
+          await powershell(
+            `
+ Get-NetTCPConnection -State Listen -OwningProcess ([int]$env:MD_PID) -LocalPort ([int]$env:MD_PORT) |
+ ForEach-Object { $_.LocalAddress }
+ `,
+            { MD_PID: String(proc.pid), MD_PORT: String(port) },
+            true
+          )
+        )
+          .split(/\r?\n/)
+          .map((ip) => 'n' + (ip === '::1' ? '[::1]' : ip) + ':' + port)
+      : (
+          await runFile(
+            lsof,
+            ['-nP', '-a', '-p', String(proc.pid), '-iTCP:' + port, '-sTCP:LISTEN', '-Fn'],
+            { encoding: 'utf8', timeout: 3000 }
+          )
+        ).stdout
+          .split('\n')
+          .filter((line) => line.startsWith('n'))
+    if (!running()) throw Error('专用 Chrome 已退出')
+    checkListeners(listeners, port)
     browser = await chromium.connectOverCDP(endpoint, { timeout: 10000, acceptDownloads: true })
     const ctx = browser.contexts()[0]
     if (!ctx) throw Error('Chrome 连接失败')
@@ -90,4 +115,4 @@ async function startChrome(profile, { chrome, lsof }) {
     throw e
   }
 }
-module.exports = { startChrome }
+module.exports = { startChrome, headless, checkListeners }

@@ -6,6 +6,22 @@ const fs = require('node:fs'),
 const { fixture } = require('./helper.cjs')
 const { once } = require('node:events')
 const { execFileSync } = require('node:child_process')
+function unzip(file, entry) {
+  if (process.platform !== 'win32')
+    return execFileSync('unzip', entry ? ['-p', file, entry] : ['-Z1', file]).toString()
+  return require('../src/platform').powershell(
+    `
+ Add-Type -AssemblyName System.IO.Compression.FileSystem
+ $zip=[IO.Compression.ZipFile]::OpenRead($env:MD_ZIP)
+ try {
+ if ($env:MD_ENTRY) {
+   $reader=[IO.StreamReader]::new($zip.GetEntry($env:MD_ENTRY).Open())
+   try { $reader.ReadToEnd() } finally { $reader.Dispose() }
+ } else { $zip.Entries.FullName }
+ } finally { $zip.Dispose() }`,
+    { MD_ZIP: file, MD_ENTRY: entry || '' }
+  )
+}
 const { createService } = require('../src/service')
 const { inspect, openChecked } = require('../src/files/access')
 const { range } = require('../src/files/download')
@@ -16,7 +32,7 @@ const password = 'fixture-only-password'
 function fileFixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-files-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
-  const root = path.join(dir, 'root')
+  const root = path.join(fs.realpathSync(dir), 'root')
   fs.mkdirSync(path.join(root, 'folder', 'empty'), { recursive: true })
   fs.writeFileSync(path.join(root, 'folder', 'file.txt'), 'nested')
   fs.writeFileSync(path.join(root, 'folder', '.env'), 'hidden')
@@ -24,7 +40,11 @@ function fileFixture(t) {
   fs.writeFileSync(path.join(root, 'empty.txt'), '')
   fs.writeFileSync(path.join(root, '报告 1.txt'), '0123456789')
   fs.writeFileSync(path.join(dir, 'outside'), 'private')
-  fs.symlinkSync(dir, path.join(root, 'folder', 'outside'))
+  fs.symlinkSync(
+    dir,
+    path.join(root, 'folder', 'outside'),
+    process.platform === 'win32' ? 'junction' : 'dir'
+  )
   fs.linkSync(path.join(dir, 'outside'), path.join(root, 'folder', 'hardlink'))
   return { root, dir }
 }
@@ -165,15 +185,12 @@ test('Chrome file panel, native downloads and filtered ZIP', async (t) => {
   )
   const folderZip = await save('#fileRows tr:has(.fileEntry) td:last-child button')
   assert.equal(folderZip.suggestedFilename(), 'folder.zip')
-  assert.equal(
-    execFileSync('unzip', ['-p', await folderZip.path(), 'folder/file.txt']).toString(),
-    'nested'
-  )
+  assert.equal(unzip(await folderZip.path(), 'folder/file.txt'), 'nested')
   await page.click('#fileAll')
   const multi = await save('#fileSave')
   const zip = await multi.path()
-  assert.equal(execFileSync('unzip', ['-p', zip, 'folder/file.txt']).toString(), 'nested')
-  const list = execFileSync('unzip', ['-Z1', zip]).toString()
+  assert.equal(unzip(zip, 'folder/file.txt'), 'nested')
+  const list = unzip(zip)
   assert.ok(list.includes('folder/empty/'))
   assert.ok(!/private|outside|hardlink|\.env/.test(list))
   await page.click('#fileClose')

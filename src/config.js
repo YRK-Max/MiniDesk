@@ -1,3 +1,4 @@
+const { windows, localPath, inside, candidates, privateDirectory } = require('./platform')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -14,8 +15,8 @@ const label = z
 const port = z.int().min(1024).max(65535)
 const absolute = z
   .string()
-  .startsWith('/')
-  .refine((s) => !s.includes('\0'))
+  .regex(/^(?:\/|[A-Za-z]:[\\/])/)
+  .refine((s) => localPath(s), '需要本机绝对路径')
 const executable = absolute.nullable()
 const feature = { enabled: z.boolean(), executable }
 const schema = z.strictObject({
@@ -48,9 +49,14 @@ const schema = z.strictObject({
     .max(64),
 })
 function paths(home = process.env.MINIDESK_HOME || path.join(os.homedir(), '.minidesk')) {
-  if (!path.isAbsolute(home)) throw Error('MINIDESK_HOME 必须为绝对路径')
+  if (!localPath(home)) throw Error('MINIDESK_HOME 必须为绝对路径')
   const dir = path.resolve(home)
-  if (dir === root || dir.startsWith(root + path.sep) || dir === '/' || dir === os.homedir())
+  if (
+    inside(root, dir) ||
+    inside(dir, root) ||
+    dir === path.parse(dir).root ||
+    inside(dir, os.homedir())
+  )
     throw Error('请选择源码目录之外的专用数据目录')
   return {
     dir,
@@ -61,32 +67,19 @@ function paths(home = process.env.MINIDESK_HOME || path.join(os.homedir(), '.min
   }
 }
 function directory(target) {
-  fs.mkdirSync(target.dir, { mode: 0o700, recursive: true })
+  const created = fs.mkdirSync(target.dir, { mode: 0o700, recursive: true })
   const s = fs.lstatSync(target.dir)
-  if (!s.isDirectory() || s.uid !== process.getuid() || s.mode & 0o077)
+  if (!s.isDirectory() || (!windows && (s.uid !== process.getuid() || s.mode & 0o077)))
     throw Error('数据目录必须由当前用户拥有且权限为 700')
+  if (windows) privateDirectory(target.dir, !!created)
   for (const file of [target.database, target.file, target.profile]) {
     if (fs.existsSync(file) && fs.lstatSync(file).isSymbolicLink())
       throw Error('运行数据不能使用符号链接')
   }
 }
 function findTool(name, override) {
-  const candidates = override
-    ? [override]
-    : name === 'chrome'
-      ? ['/Applications', path.join(os.homedir(), 'Applications')].flatMap((base) =>
-          ['Google Chrome', 'Chromium'].map((n) => path.join(base, n + '.app', 'Contents/MacOS', n))
-        )
-      : [
-          ...(process.env.PATH || '').split(':'),
-          '/opt/homebrew/bin',
-          '/usr/local/bin',
-          '/usr/bin',
-          '/usr/sbin',
-        ]
-          .filter((p) => path.isAbsolute(p))
-          .map((p) => path.join(p, name))
-  return candidates.find((p) => {
+  const choices = override ? [override] : candidates(name)
+  return choices.find((p) => {
     try {
       fs.accessSync(p, fs.constants.X_OK)
       return fs.statSync(p).isFile()
@@ -116,14 +109,9 @@ function validate(value, target = paths()) {
   for (const entry of c.files.roots) {
     const p = path.resolve(entry.path)
     if (
-      p === '/' ||
-      p === os.homedir() ||
-      p === root ||
-      p.startsWith(root + '/') ||
-      root.startsWith(p + '/') ||
-      p === target.dir ||
-      p.startsWith(target.dir + '/') ||
-      target.dir.startsWith(p + '/')
+      p === path.parse(p).root ||
+      inside(p, os.homedir()) ||
+      [root, target.dir].some((protectedDir) => inside(protectedDir, p) || inside(p, protectedDir))
     )
       throw Error('不能授权系统根目录、整个主目录、源码或运行数据目录')
   }
@@ -142,10 +130,13 @@ function load(target = paths()) {
 }
 function tools(c) {
   const list = {}
-  if (c.terminal.enabled) list.tmux = findTool('tmux', c.terminal.executable)
+  if (c.terminal.enabled) {
+    const shell = windows ? 'powershell' : 'tmux'
+    list[shell] = findTool(shell, c.terminal.executable)
+  }
   if (c.browser.enabled) {
     list.chrome = findTool('chrome', c.browser.executable)
-    list.lsof = findTool('lsof')
+    if (!windows) list.lsof = findTool('lsof')
   }
   for (const [name, file] of Object.entries(list))
     if (!file) throw Error('未找到 ' + name + '，请安装或检查可执行文件路径')

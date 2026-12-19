@@ -1,6 +1,6 @@
 # 本地开发
 
-使用 Node.js 24.24 或更高版本安装依赖。macOS 测试需要 Google Chrome、tmux、unzip 和 plutil。测试使用临时账号、临时浏览器目录和隔离的 tmux 服务，无需初始化日常账号。保留本机 29576 至 29584 端口空闲。
+使用 Node.js 24.24 或更高版本安装依赖。Windows 测试需要 PowerShell 和 Chrome，Linux 需要 Chrome、tmux、lsof 和 unzip。macOS 测试需要 Google Chrome、tmux、unzip 和 plutil。测试使用临时账号、临时浏览器目录和隔离的 tmux 服务，无需初始化日常账号。保留本机 29576 至 29584 端口空闲。
 
 ```sh
 npm ci

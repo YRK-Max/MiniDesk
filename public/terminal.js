@@ -23,7 +23,7 @@ function connect() {
     fit.fit()
     dimensions()
     status.className = 'good'
-    status.textContent = '● ' + device + ' · tmux'
+    status.textContent = '● ' + device
     t.focus()
   }
   conn.onmessage = (e) => t.write(e.data)
@@ -35,7 +35,7 @@ function connect() {
       return location.reload()
     }
     if (e.code === 4000) {
-      status.textContent = '会话已分离，点击重连'
+      status.textContent = '终端连接已结束，点击重连'
       status.onclick = () => {
         status.onclick = null
         connect()
@@ -50,8 +50,9 @@ function connect() {
   }
 }
 export function start(workspace) {
-  device = workspace.deviceName
+  device = workspace.deviceName + (workspace.terminal ? ' · ' + workspace.terminalName : '')
   document.title = 'MiniDesk · ' + device
+  $('new').hidden = $('tmuxHint').hidden = workspace.terminalName !== 'tmux'
   $('files').hidden = !workspace.files
   $('chrome').hidden = !workspace.browser
   $('login').hidden = true
