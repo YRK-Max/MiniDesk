@@ -31,7 +31,7 @@ export function failure(r) {
   if (r.status === 400) return '请检查输入内容。'
   return '服务暂时不可用，请稍后重试。'
 }
-export function bindSecurity(expired) {
+export function bindSecurity(expired, applySettings) {
   const settings = $('settings'),
     confirm = $('confirmAction'),
     form = $('verifyAction')
@@ -124,7 +124,10 @@ export function bindSecurity(expired) {
       }
       confirm.close()
       if (action === 'password') return expired()
-      if (action === 'configure') return tabs('options', true)
+      if (action === 'configure') {
+        applySettings(await r.json())
+        return tabs('options', true)
+      }
       await refresh()
     } catch {
       $('actionError').textContent = '请求失败，请检查连接。'

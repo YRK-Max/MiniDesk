@@ -97,7 +97,7 @@ function createAuth({
   }
   async function protectedAction(req, res, s, client, action) {
     if (!attempts()) return denied(res, 1000)
-    const data = await body(req)
+    const data = await body(req, action === 'configure' ? 65536 : 4096)
     const login = action === 'login'
     if (!data || typeof data.password !== 'string' || data.password.length > 512)
       return respond(res, 400)
@@ -119,9 +119,11 @@ function createAuth({
       if (login) return signIn(res, s, client)
       if (!valid(s)) return respond(res, 401)
       if (action === 'configure') {
-        const error = preferences.save(data)
+        const error = preferences.save(data, s)
         if (error) return respond(res, 422, { error })
         audit('已更新系统设置', s)
+        if (!valid(s)) return respond(res, 401)
+        return respond(res, 200, remaining(s))
       } else if (action === 'files-enable') {
         s.filesEnabled = true
         audit('文件访问已验证', s)
@@ -198,6 +200,32 @@ function createAuth({
       return protectedAction(req, res, s, client, action)
     respond(res, 403)
   }
-  return { get, valid, expire, api, audit, close: () => db.close() }
+  function update(next, editor) {
+    if (workspace.files !== next.files.enabled) {
+      for (const s of sessions.values()) {
+        delete s.files
+        delete s.filesEnabled
+      }
+    }
+    Object.assign(workspace, {
+      deviceName: next.deviceName,
+      fontSize: next.terminal.fontSize,
+      terminal: next.terminal.enabled,
+      browser: next.browser.enabled,
+      files: next.files.enabled,
+      revision: (workspace.revision || 0) + 1,
+    })
+    idleMs = next.security.idleMinutes * 60000
+    ttlMs = next.security.sessionHours * 3600000
+    maxSessions = next.security.maxSessions
+    // Tighten existing deadlines, but do not extend previously issued sessions.
+    for (const s of sessions.values()) s.expires = Math.min(s.expires, s.created + ttlMs)
+    expire()
+    const oldest = [...sessions.values()]
+      .filter((s) => s !== editor)
+      .sort((a, b) => a.active - b.active)
+    while (sessions.size > maxSessions) revoke(oldest.shift(), '会话达到上限，已下线')
+  }
+  return { update, get, valid, expire, api, audit, close: () => db.close() }
 }
 module.exports = { createAuth }

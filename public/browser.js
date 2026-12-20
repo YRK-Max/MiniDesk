@@ -50,6 +50,11 @@ function openView() {
   }
   v.onclose = (e) => {
     if (view !== v) return
+    if (e.code === 4004 && webMode) {
+      $('chrome').hidden = true
+      panel()
+      return
+    }
     resetChrome()
     $('castStatus').textContent = '重连'
     const phase = !opened ? '预览连接未建立' : loaded ? '画面传输中断' : '未收到首帧'

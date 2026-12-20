@@ -110,6 +110,9 @@ function createBrowser(profile, options) {
     p.on('load', () => owner?.metadata())
   }
   async function start() {
+    // A rapid disable/enable must not launch two Chrome processes on one profile.
+    await options.previousShutdown
+    if (closing) throw Error('浏览器正在关闭')
     fs.mkdirSync(profile, { recursive: true, mode: 0o700 })
     const session = await startChrome(profile, options)
     const { ctx, port } = session

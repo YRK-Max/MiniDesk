@@ -41,7 +41,7 @@ function createService({
         }
     },
   })
-  const files = require('./files').createFiles(auth, fileRoots)
+  let files = require('./files').createFiles(auth, fileRoots)
   const socketOrigin = origin.replace(/^http/, 'ws')
   const policy =
     "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src blob:; connect-src 'self' " +
@@ -56,6 +56,7 @@ function createService({
     if (req.headers.host !== url.host) return fail()
     source.observe(req)
     if (req.method === 'GET' && req.url.startsWith('/desk/download/')) {
+      if (!fileRoots.length) return fail()
       if (
         req.headers['sec-fetch-site'] &&
         req.headers['sec-fetch-site'] !== 'same-origin' &&
@@ -89,6 +90,11 @@ function createService({
       res.end()
     }
   })
+  const serviceList = () =>
+    JSON.stringify({
+      type: 'services',
+      list: services.map(({ port, name, quick }) => ({ port, name, quick })),
+    })
   function preview(socket) {
     socket.on('message', function startBrowser(raw) {
       if (socket.readyState !== 1) return
@@ -100,12 +106,8 @@ function createService({
       }
       if (m?.type !== 'chrome') return socket.close(1008)
       socket.off('message', startBrowser)
-      socket.send(
-        JSON.stringify({
-          type: 'services',
-          list: services.map(({ port, name, quick }) => ({ port, name, quick })),
-        })
-      )
+      socket.previewReady = true
+      socket.send(serviceList())
       try {
         browser.attach(socket, { width: m.width, height: m.height }, stream(socket))
       } catch (err) {
@@ -135,11 +137,41 @@ function createService({
           c.close(1008)
         }
       })
+      c.route = req.url
       c.session = session
       c.on('error', () => c.terminate())
       handle(c)
     })
   })
+  let shutdown = Promise.resolve()
+  function update(next, modules, editor) {
+    const changed = JSON.stringify(services) !== JSON.stringify(next.services)
+    // The browser address resolver holds this array, including during active tab sessions.
+    services.splice(0, services.length, ...next.services)
+    handlers.set('/desk/term', modules.terminal)
+    handlers.set('/desk/view', modules.browser ? preview : null)
+    if (!!fileRoots.length !== next.files.enabled) {
+      files.stop()
+      fileRoots = modules.fileRoots
+      files = require('./files').createFiles(auth, fileRoots)
+    }
+    if (!browser && modules.browser) browser = modules.browser(shutdown)
+    for (const client of ws.clients) {
+      if (!handlers.get(client.route)) {
+        client.removeAllListeners('message')
+        client.close(4004)
+      } else if (changed && client.previewReady && client.readyState === 1)
+        client.send(serviceList())
+    }
+    if (browser && !modules.browser) {
+      shutdown = Promise.all([
+        shutdown,
+        browser.shutdown().catch(() => console.error('Chrome shutdown failed')),
+      ]).then(() => {})
+      browser = null
+    }
+    auth.update(next, editor)
+  }
   let ticks = 0
   const timer = setInterval(() => {
     auth.expire()
@@ -156,9 +188,9 @@ function createService({
     const closed = new Promise((resolve) => server.close(resolve))
     for (const c of ws.clients) c.close(1001)
     ws.close()
-    await Promise.all([closed, browser?.shutdown()])
+    await Promise.all([closed, shutdown, browser?.shutdown()])
     auth.close()
   }
-  return { server, stop, checkProxy: () => source.check(origin) }
+  return { server, stop, update, checkProxy: () => source.check(origin) }
 }
 module.exports = { createService }

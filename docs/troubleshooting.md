@@ -7,7 +7,7 @@
 | 无法创建终端 | 按[平台指南](platforms.md)检查 PowerShell 或 tmux，执行 npm ci 和 npm run doctor。若禁用了安装脚本，在 macOS 上执行 node scripts/prepare-pty.js 修正已安装辅助程序的权限 |
 | 后台找不到程序 | 在配置中指定绝对路径。按平台检查服务日志或任务计划程序 |
 | 403 或连接断开 | 检查端口、Host、Origin、/desk/ 前缀和代理的 WebSocket 升级。登录前 check 请求返回 403 属于预期 |
-| 浏览器按钮不存在 | 默认关闭，在配置中启用 browser.enabled，确认 Google Chrome 已安装，Windows 和 macOS 还需登录桌面，再重启服务 |
+| 浏览器按钮不存在 | 确认已安装 Chrome 或 Chromium。在本机模式的「设置 → 工作台」启用独立浏览器。远程模式请在主机配置中启用 browser.enabled 后重启。Windows 和 macOS 还需登录桌面 |
 | 文件被拒绝 | 检查 files.roots 与系统目录权限。优先选择单独的分享目录 |
 
 前台进程用 Ctrl+C 停止。后台管理命令只操作对应数据目录的任务。重启会退出登录并关闭专用 Chrome。原生 Windows 终端随连接结束。

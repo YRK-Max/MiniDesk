@@ -1,6 +1,6 @@
 {
   "name": "minidesk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A single-user, self-hosted terminal and Chrome workspace for macOS, Windows and Linux",
   "main": "server.js",
   "scripts": {

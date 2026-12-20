@@ -236,3 +236,51 @@ dialog button:disabled,
     margin: 4px 7px 4px 0;
   }
 }
+#serviceTip {
+  font-size: 12px;
+  color: #98adaa;
+}
+.serviceRow {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr minmax(80px, 0.65fr);
+  gap: 9px;
+  padding: 11px 13px;
+  background: #10191b;
+  border: 1px solid #304044;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+.serviceRow > label {
+  font-size: 12px;
+  min-width: 0;
+  color: #b6c9c6;
+}
+#options .serviceRow input:not([type='checkbox']) {
+  min-width: 0;
+  padding: 7px;
+  font-size: 13px;
+}
+.serviceActions {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.serviceActions .settingSwitch {
+  margin-right: auto;
+  font-size: 13px;
+}
+.serviceActions button {
+  padding: 3px 10px;
+}
+.serviceActions .remove {
+  color: #f6bba5;
+}
+@media (max-width: 490px) {
+  .serviceRow {
+    grid-template-columns: 1fr 82px;
+  }
+  .serviceRow label:first-child {
+    grid-column: 1/-1;
+  }
+}

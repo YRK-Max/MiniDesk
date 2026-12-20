@@ -1,6 +1,6 @@
 # Windows、Linux 与 macOS 部署
 
-v0.3.0 已在 macOS 和 Debian 13 ARM64 虚拟机上验证。Debian 使用 Node.js 24.24、tmux 3.5a、systemd 用户服务及无头 Chromium 156。Windows 原生部署为预览功能，尚待真机验证。跨平台测试中，路径解析和按键转换用各系统的样例验证，真实终端、浏览器和权限测试使用运行测试的主机。
+v0.4.0 已在 macOS 和 Debian 13 ARM64 虚拟机上验证。Debian 使用 Node.js 24.24、tmux 3.5a、systemd 用户服务及无头 Chromium 156。Windows 原生部署为预览功能，尚待真机验证。跨平台测试中，路径解析和按键转换用各系统的样例验证，真实终端、浏览器和权限测试使用运行测试的主机。
 
 所有平台使用 Node.js 24.24+ 和 npm。用普通账号把仓库放在本机可写目录。每台主机单独执行安装，避免跨平台复用 node_modules、账号库或 Chrome 用户目录。
 

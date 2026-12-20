@@ -14,7 +14,7 @@ npm run test:browser
 ```
 
 3. 在有权管理自启任务的测试环境执行 `npm run test:deploy -- --agent`。核实临时任务已卸载。使用独立目录运行 `npm run launch`，确认初始化和再次启动正常。
-4. 提交改动并添加与版本一致的标签，例如 `git tag v0.3.0`。运行 `npm run release:local`，可在命令末尾追加 `-- 输出目录`。脚本拒绝未提交的变更与已有同名文件。
-5. 在 dist 中核验 SHA-256，用 `git clone MiniDesk-OSS-v0.3.0.bundle MiniDesk` 测试离线克隆，并核对 ZIP 内容。向他人分发前替换示例版本号。依赖安装仍需网络或可用的 npm 缓存。
+4. 提交改动并添加与版本一致的标签，例如 `git tag v0.4.0`。运行 `npm run release:local`，可在命令末尾追加 `-- 输出目录`。脚本拒绝未提交的变更与已有同名文件。
+5. 在 dist 中核验 SHA-256，用 `git clone MiniDesk-OSS-v0.4.0.bundle MiniDesk` 测试离线克隆，并核对 ZIP 内容。向他人分发前替换示例版本号。依赖安装仍需网络或可用的 npm 缓存。
 
 以上操作只生成本地文件。发布到外部仓库由维护者单独决定。

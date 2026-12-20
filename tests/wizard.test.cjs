@@ -122,6 +122,24 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
     ).status(),
     422
   )
+  const before = await page.evaluate(() => {
+    window.persistedTerminal = document.querySelector('.xterm')
+    return getComputedStyle(document.querySelector('.xterm-rows')).fontSize
+  })
+  await page.click('#addService')
+  const items = page.locator('.serviceRow')
+  await items.first().locator('[name=name]').fill('Project')
+  await items.first().locator('[name=port]').fill('3000')
+  await page.click('#addService')
+  await items.last().locator('[name=name]').fill('Preview')
+  await items.last().locator('[name=port]').fill('3000')
+  await page.click('#saveOptions')
+  assert.equal(await page.isVisible('#confirmAction'), false)
+  await items.last().locator('[name=port]').fill('5173')
+  await items.last().locator('.up').click()
+  assert.equal(await items.first().locator('[name=name]').inputValue(), 'Preview')
+  await items.first().locator('.remove').click()
+  await shot('services', '#settings')
   await page.fill('#deviceName', 'Desk Test')
   await page.fill('#fontSize', '17')
   await page.fill('#idleMinutes', '25')
@@ -136,13 +154,116 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   assert.equal(saved.security.idleMinutes, 25)
   assert.equal(saved.files.enabled, false)
   assert.equal(saved.files.roots.length, 1)
-  assert.equal((await (await api('preferences')).json()).runtime.files, true)
+  assert.deepEqual(saved.services, [
+    { name: 'Project', host: 'localhost', port: 3000, quick: true },
+  ])
+  const live = await (await api('preferences')).json()
+  assert.equal(live.runtime.files, false)
+  assert.equal(live.pending, false)
+  assert.equal((await (await api('security')).json()).idleMinutes, 25)
+  assert.equal(await page.isVisible('#files'), false)
+  assert.ok((await page.textContent('#status')).includes('Desk Test'))
+  assert.ok(
+    await page.evaluate(() => window.persistedTerminal === document.querySelector('.xterm'))
+  )
+  assert.notEqual(
+    await page.evaluate(() => getComputedStyle(document.querySelector('.xterm-rows')).fontSize),
+    before
+  )
+  assert.equal((await api('files-enable', { password: secret })).status(), 403)
+  const configure = (config, revision) => api('configure', { config, revision, password: secret })
+  for (const entry of [{ port: Number(port) }, { port: 3000 }, { port: 1234, host: '0.0.0.0' }]) {
+    const result = await configure(
+      { ...live.config, services: [...saved.services, { ...saved.services[0], ...entry }] },
+      live.revision
+    )
+    assert.equal(result.status(), 422)
+  }
+  await page.click('#dismiss')
+  const browserConfig = { ...live.config, browser: true }
+  assert.equal((await configure(browserConfig, live.revision)).status(), 200)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.click('#chrome')
+  await page.waitForSelector('#quick button', { timeout: 20000 })
+  assert.match(await page.textContent('#quick'), /Project/)
+  const fixture = require('node:http')
+    .createServer((req, res) => {
+      res.setHeader('Content-Type', 'text/html')
+      res.end('<title>Live service</title>Ready')
+    })
+    .listen(0, '127.0.0.1')
+  await once(fixture, 'listening')
+  t.after(() => fixture.close())
+  const rename = {
+    ...browserConfig,
+    services: [{ name: 'Docs', port: fixture.address().port, host: '127.0.0.1', quick: true }],
+  }
+  const save = async (config) => {
+    const { revision } = await (await api('preferences')).json()
+    assert.equal((await configure(config, revision)).status(), 200)
+  }
+  await save(rename)
+  await page.waitForFunction(() => document.querySelector('#quick')?.textContent.includes('Docs'))
+  assert.equal(await page.locator('#quick button').count(), 1)
+  await page.click('#quick button')
+  await page.waitForFunction(
+    () => document.querySelector('#tabs .active button')?.textContent === 'Live service'
+  )
+  assert.match(await page.inputValue('#address'), /127[.]0[.]0[.]1/)
+
+  await save(live.config)
+  await page.waitForSelector('#chrome', { state: 'hidden' })
+  assert.ok(
+    await page.evaluate(() => window.persistedTerminal === document.querySelector('.xterm'))
+  )
+  await save({ ...live.config, files: true })
+  assert.equal((await api('files/roots')).status(), 403)
+  assert.equal((await api('files-enable', { password: secret })).status(), 204)
+  await save(live.config)
+  await save({ ...live.config, files: true })
+  assert.equal((await api('files/roots')).status(), 403)
+  await save(live.config)
+  // Change terminal availability without restarting the server or signing in again.
+  await save({ ...browserConfig, terminal: false })
+  await page.waitForSelector('body.browserOnly')
+  // The saved active tab reopens instead of the browser start page.
+  await page.waitForFunction(
+    () => document.querySelector('#tabs .active button')?.textContent === 'Live service',
+    null,
+    { timeout: 20000 }
+  )
+  await save(live.config)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.waitForSelector('#status.good')
+  assert.equal(await page.isVisible('#login'), false)
+  const other = await client.newContext()
+  const second = await other.request.post(origin + '/desk/login', {
+    headers: { origin },
+    data: { username: 'demo', password: secret },
+  })
+  assert.equal(second.status(), 200)
+  await save({ ...live.config, security: { ...live.config.security, maxSessions: 1 } })
+  assert.equal(
+    (await other.request.post(origin + '/desk/check', { headers: { origin } })).status(),
+    403
+  )
+  assert.equal((await api('check')).status(), 200)
+  await other.close()
+  await save(live.config)
   const remote = preferences(target, {
     ...saved,
     server: { ...saved.server, origin: 'https://example.org' },
   })
   const state = remote.read()
   assert.match(remote.save({ ...state, config: { ...state.config, files: true } }), /权限/)
+  const local = fs.readFileSync(target.file)
+  const edited = JSON.parse(local)
+  edited.terminal.session = 'external'
+  fs.writeFileSync(target.file, JSON.stringify(edited))
+  const external = await (await api('preferences')).json()
+  assert.equal(external.pending, true)
+  assert.equal((await configure(live.config, external.revision)).status(), 422)
+  fs.writeFileSync(target.file, local)
   await page.goto('about:blank')
   await stop(server.child)
   server = start('server.js', env, /MiniDesk http:/)

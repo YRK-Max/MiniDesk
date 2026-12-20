@@ -15,35 +15,48 @@ async function main(target = paths()) {
   const font = require('node:path').join(target.dir, 'MiSans-Regular.woff2')
   const fs = require('node:fs')
   const miSans = fs.existsSync(font) && fs.lstatSync(font).isFile() ? fs.readFileSync(font) : null
+  const services = c.services.slice()
+  function modules(config, programs) {
+    return {
+      terminal: config.terminal.enabled
+        ? (ws) =>
+            terminal(ws, {
+              executable: programs.powershell || programs.tmux,
+              session: config.terminal.session,
+              socket: target.socket,
+            })
+        : null,
+      browser: config.browser.enabled
+        ? (previousShutdown) =>
+            createBrowser(target.profile, {
+              previousShutdown,
+              services,
+              reservedPorts: [config.server.port],
+              ...programs,
+            })
+        : null,
+      fileRoots: config.files.enabled ? config.files.roots : [],
+    }
+  }
+  const initial = modules(c, bin)
   const app = createService({
     miSans,
     origin: c.origin,
-    services: c.services,
+    services,
     deviceName: c.deviceName,
     fontSize: c.terminal.fontSize,
     security: {
-      preferences: preferences(target, c),
+      preferences: preferences(target, c, (next, programs, session) =>
+        app.update(next, modules(next, programs), session)
+      ),
       store: openStore(target.database),
       idleMs: c.security.idleMinutes * 60000,
       ttlMs: c.security.sessionHours * 3600000,
       maxSessions: c.security.maxSessions,
     },
     fileRoots,
-    terminal: c.terminal.enabled
-      ? (ws) =>
-          terminal(ws, {
-            executable: bin.powershell || bin.tmux,
-            session: c.terminal.session,
-            socket: target.socket,
-          })
-      : null,
-    browser: c.browser.enabled
-      ? createBrowser(target.profile, {
-          services: c.services,
-          reservedPorts: [c.server.port],
-          ...bin,
-        })
-      : null,
+    terminal: initial.terminal,
+    browser: initial.browser?.(),
   })
   try {
     app.server.listen(c.server.port, '127.0.0.1')

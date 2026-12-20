@@ -1,3 +1,4 @@
+import { serviceEditor } from './service-editor.js'
 import { $, post } from './shared.js'
 const numbers = ['idleMinutes', 'sessionHours', 'maxSessions']
 const switches = { terminal: 'allowTerminal', browser: 'allowBrowser', files: 'allowFiles' }
@@ -34,7 +35,10 @@ function render({ platform, arch, node, version, uptime, memory, port, terminal,
 }
 export function bindPreferences(request, expired) {
   const buttons = [...$('settingsTabs').querySelectorAll('button')]
-  let revision,
+  const editor = serviceEditor()
+  let originalShell,
+    original,
+    revision,
     sequence = 0
   async function select(page, saved = false) {
     const id = ++sequence
@@ -57,6 +61,9 @@ export function bindPreferences(request, expired) {
       if (page === 'runtime') return render(result.runtime)
       const { config, folders, remote, pending } = result
       revision = result.revision
+      original = config
+      originalShell = result.runtime.terminal
+      editor.load(config.services, result.runtime.port)
       for (const key of ['deviceName', 'fontSize']) $(key).value = config[key]
       for (const key of numbers) $(key).value = config.security[key]
       for (const [key, field] of Object.entries(switches)) {
@@ -66,13 +73,13 @@ export function bindPreferences(request, expired) {
       $('folderSummary').textContent =
         (folders.length ? '授权目录 · ' + folders.join('、') : '请先在主机配置中授权下载目录。') +
         (remote ? ' 新增访问权限请在主机上配置。' : '')
-      $('pending').textContent =
-        (saved ? '已保存。' : '') +
-        (pending
-          ? '有待生效的修改，请在主机重启 MiniDesk。'
-          : '保存后需在主机上重启 MiniDesk 才能生效。')
-      $('pending').classList.toggle('changed', pending || saved)
-      $('saveOptions').disabled = false
+      $('pending').textContent = pending
+        ? '检测到主机配置文件已修改，请先重启 MiniDesk。'
+        : saved
+          ? '已保存并生效。'
+          : '验证密码后立即生效。'
+      $('pending').classList.toggle('changed', saved && !pending)
+      $('saveOptions').disabled = pending
     } catch {
       if (sequence === id) $('securityError').textContent = '读取设置失败，请重试。'
     }
@@ -93,11 +100,24 @@ export function bindPreferences(request, expired) {
       $('securityError').textContent = '至少启用终端或浏览器之一。'
       return
     }
+    config.services = editor.read()
+    if (!config.services) return
+    const warnings = []
+    if (original.terminal && !config.terminal)
+      warnings.push(
+        originalShell === 'PowerShell'
+          ? '将结束当前 PowerShell 会话，请先保存工作。'
+          : '将断开终端，tmux 会话会保留。'
+      )
+    if (original.browser && !config.browser) warnings.push('将关闭独立浏览器，请先保存网页内容。')
+    if (original.files && !config.files) warnings.push('将停止正在进行的下载。')
+    if (numbers.some((key) => config.security[key] < original.security[key]))
+      warnings.push('收紧登录限制可能使部分设备下线。')
     request(
       'configure',
       { config, revision },
       '确认保存设置',
-      '重启 MiniDesk 后配置生效，所有设备都需重新登录。'
+      '保存后立即生效。' + warnings.join('')
     )
   }
   return select

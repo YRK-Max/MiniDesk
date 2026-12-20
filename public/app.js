@@ -1,6 +1,6 @@
 import { bindFiles } from './files.js'
 import { $, post } from './shared.js'
-import { start, stop } from './terminal.js'
+import { start, stop, updateDisplay } from './terminal.js'
 import { closeView } from './browser.js'
 import { bindSecurity, failure } from './security.js'
 
@@ -18,6 +18,17 @@ function expired() {
   closeView()
   location.reload()
 }
+let current
+function applySettings({ remaining, workspace }) {
+  if (!active || (workspace.revision || 0) < (current.revision || 0)) return
+  deadline = Date.now() + remaining
+  if (current.revision === workspace.revision) return
+  if (current.terminal !== workspace.terminal) return location.reload()
+  current = workspace
+  if (!workspace.browser && $('chrome').classList.contains('on')) $('hideChrome').click()
+  if (!workspace.files) $('filePanel').close()
+  updateDisplay(workspace)
+}
 async function validate(path = 'check') {
   if (!active || checking) return
   checking = true
@@ -25,8 +36,7 @@ async function validate(path = 'check') {
     const r = await post(path)
     if (r.status === 403) return expired()
     if (!r.ok) throw Error()
-    const { remaining } = await r.json()
-    deadline = Date.now() + remaining
+    applySettings(await r.json())
     if (active && !document.hidden) cover(false)
   } catch {
     if (Date.now() >= deadline) cover(true)
@@ -40,6 +50,7 @@ function begin({ remaining, workspace }) {
   active = true
   deadline = Date.now() + remaining
   $('settingsTabs').hidden = !workspace.settings
+  current = workspace
   start(workspace)
   cover(document.hidden)
 }
@@ -76,7 +87,10 @@ setInterval(() => {
     validate()
   }
 }, 1000)
-bindSecurity(expired)
+bindSecurity(expired, applySettings)
+setInterval(() => {
+  if (active && !document.hidden) validate()
+}, 15000)
 bindFiles(expired)
 $('login').onsubmit = async (e) => {
   e.preventDefault()

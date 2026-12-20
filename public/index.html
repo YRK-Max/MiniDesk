@@ -230,6 +230,39 @@
           <input id="maxSessions" type="number" min="1" max="10" required />
         </label>
       </div>
+      <div class="securityHead">
+        <h3>快捷服务</h3>
+        <button type="button" id="addService">＋ 添加服务</button>
+      </div>
+      <small id="serviceTip">
+        输入端口即可访问对应主机。勾选「首页」后也会显示在浏览器起始页。
+      </small>
+      <div id="serviceRows"></div>
+      <template id="serviceTemplate">
+        <div class="serviceRow">
+          <label>
+            名称
+            <input name="name" maxlength="64" placeholder="本地应用" required />
+          </label>
+          <label>
+            主机
+            <input name="host" maxlength="253" placeholder="localhost" required />
+          </label>
+          <label>
+            端口
+            <input name="port" type="number" min="1" max="65535" placeholder="3000" required />
+          </label>
+          <div class="serviceActions">
+            <label class="settingSwitch">
+              <input type="checkbox" name="quick" />
+              首页
+            </label>
+            <button type="button" class="up" aria-label="上移">↑</button>
+            <button type="button" class="down" aria-label="下移">↓</button>
+            <button type="button" class="remove">移除</button>
+          </div>
+        </div>
+      </template>
       <p id="pending" role="status"></p>
       <button class="primary" id="saveOptions">保存设置</button>
     </form>

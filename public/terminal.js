@@ -30,7 +30,7 @@ function connect() {
   conn.onclose = async (e) => {
     if (stopped) return
     status.className = ''
-    if (e.code === 4001) {
+    if (e.code === 4001 || e.code === 4004) {
       document.documentElement.classList.add('covered')
       return location.reload()
     }
@@ -49,12 +49,22 @@ function connect() {
     retry = setTimeout(connect, 2500)
   }
 }
-export function start(workspace) {
+export function updateDisplay(workspace) {
   device = workspace.deviceName + (workspace.terminal ? ' · ' + workspace.terminalName : '')
   document.title = 'MiniDesk · ' + device
   $('new').hidden = $('tmuxHint').hidden = workspace.terminalName !== 'tmux'
   $('files').hidden = !workspace.files
   $('chrome').hidden = !workspace.browser
+  if (!workspace.terminal) $('status').textContent = device
+  else if ($('status').classList.contains('good')) $('status').textContent = '● ' + device
+  if (t && t.options.fontSize !== workspace.fontSize) {
+    t.options.fontSize = workspace.fontSize
+    fit.fit()
+    dimensions()
+  }
+}
+export function start(workspace) {
+  updateDisplay(workspace)
   $('login').hidden = true
   for (const el of document.querySelectorAll('header,main,footer')) el.hidden = false
   if (!workspace.terminal) {
