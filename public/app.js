@@ -50,6 +50,7 @@ function begin({ remaining, workspace }) {
   active = true
   deadline = Date.now() + remaining
   $('settingsTabs').hidden = !workspace.settings
+  $('remoteTab').hidden = !workspace.remoteControl
   current = workspace
   start(workspace)
   cover(document.hidden)

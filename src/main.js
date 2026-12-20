@@ -39,7 +39,11 @@ async function main(target = paths()) {
     }
   }
   const initial = modules(c, bin)
+  const remote = c.server.origin
+    ? null
+    : require('./remote').createRemote(target.dir, c.server.port)
   const app = createService({
+    remote,
     miSans,
     origin: c.origin,
     services,
@@ -68,6 +72,7 @@ async function main(target = paths()) {
   console.log('MiniDesk ' + c.origin + '/desk/')
   if (fileRoots.length) require('./files/access').checkRoots(fileRoots)
   app.checkProxy()
+  if (remote) await app.startRemote()
   let stopping = false
   async function stop() {
     if (stopping) return

@@ -7,6 +7,7 @@ const { serve } = require('./assets')
 const { stream } = require('./browser/frames')
 function createService({
   origin,
+  remote,
   miSans,
   services = [],
   deviceName = 'MiniDesk',
@@ -22,6 +23,7 @@ function createService({
   const source = createSource(secure)
   const auth = createAuth({
     ...security,
+    remote,
     secure,
     workspace: {
       miSans: !!miSans,
@@ -42,19 +44,20 @@ function createService({
     },
   })
   let files = require('./files').createFiles(auth, fileRoots)
-  const socketOrigin = origin.replace(/^http/, 'ws')
-  const policy =
+  const policy = (address) =>
     "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src blob:; connect-src 'self' " +
-    socketOrigin +
+    address.replace(/^http/, 'ws') +
     "; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
   const ws = new WebSocketServer({ noServer: true, maxPayload: 131072 })
   const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.setHeader('Content-Security-Policy', policy)
+    const expected = req.edge?.origin || origin
+    const clientSource = req.edge?.source || source
+    res.setHeader('Content-Security-Policy', policy(expected))
     const fail = () => res.writeHead(403).end()
-    if (req.headers.host !== url.host) return fail()
-    source.observe(req)
+    if (req.headers.host !== new URL(expected).host) return fail()
+    clientSource.observe(req)
     if (req.method === 'GET' && req.url.startsWith('/desk/download/')) {
       if (!fileRoots.length) return fail()
       if (
@@ -74,7 +77,7 @@ function createService({
       return res.end(miSans)
     }
     if (req.method === 'GET' && serve(req.url, res)) return
-    if (req.method !== 'POST' || req.headers.origin !== origin) return fail()
+    if (req.method !== 'POST' || req.headers.origin !== expected) return fail()
     if (!req.url.startsWith('/desk/')) return fail()
     try {
       if (
@@ -83,7 +86,7 @@ function createService({
       )
         return fail()
       if (req.url.startsWith('/desk/files/')) return await files.handle(req, res)
-      await auth.api(req, res, source.get(req))
+      await auth.api(req, res, clientSource.get(req))
     } catch (err) {
       console.error('Account request failed', err.code || err.name)
       if (!res.headersSent) res.writeHead(500)
@@ -121,9 +124,15 @@ function createService({
     ['/desk/view', browser ? preview : null],
   ])
   server.on('upgrade', (req, s, head) => {
+    const expected = req.edge?.origin || origin
     const session = auth.get(req),
       handle = handlers.get(req.url)
-    if (!session || !handle || req.headers.origin !== origin || req.headers.host !== url.host)
+    if (
+      !session ||
+      !handle ||
+      req.headers.origin !== expected ||
+      req.headers.host !== new URL(expected).host
+    )
       return s.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
     if (!session.connect() || [...ws.clients].filter((c) => c.session === session).length >= 8)
       return s.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n')
@@ -184,13 +193,20 @@ function createService({
   timer.unref()
   async function stop() {
     clearInterval(timer)
+    const closing = remote?.stop()
     files.stop()
     const closed = new Promise((resolve) => server.close(resolve))
     for (const c of ws.clients) c.close(1001)
     ws.close()
-    await Promise.all([closed, shutdown, browser?.shutdown()])
+    await Promise.all([closing, closed, shutdown, browser?.shutdown()])
     auth.close()
   }
-  return { server, stop, update, checkProxy: () => source.check(origin) }
+  return {
+    server,
+    stop,
+    update,
+    startRemote: () => remote.bind(server, auth.revokeEdge),
+    checkProxy: () => source.check(origin),
+  }
 }
 module.exports = { createService }

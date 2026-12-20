@@ -1,3 +1,4 @@
+import { bindRemote } from './remote.js'
 import { serviceEditor } from './service-editor.js'
 import { $, post } from './shared.js'
 const numbers = ['idleMinutes', 'sessionHours', 'maxSessions']
@@ -36,6 +37,7 @@ function render({ platform, arch, node, version, uptime, memory, port, terminal,
 export function bindPreferences(request, expired) {
   const buttons = [...$('settingsTabs').querySelectorAll('button')]
   const editor = serviceEditor()
+  const remote = bindRemote(request, expired)
   let originalShell,
     original,
     revision,
@@ -50,6 +52,8 @@ export function bindPreferences(request, expired) {
       $(b.dataset.page).hidden = !active
     }
     $('settings').scrollTop = 0
+    remote.hide()
+    if (page === 'remotePanel') return remote.show()
     if (page === 'accountSettings') return
     $('saveOptions').disabled = true
     try {

@@ -1,0 +1,10 @@
+# Restrict TCP 7000 to the MiniDesk host in the ECS security group.
+bindPort = 7000
+proxyBindAddr = "127.0.0.1"
+allowPorts = [{ single = 18750 }]
+auth.method = "token"
+# Set FRP_MINIDESK_TOKEN in the service environment before starting frps.
+auth.token = "{{ .Envs.FRP_MINIDESK_TOKEN }}"
+transport.tls.force = true
+transport.tls.certFile = "/etc/frp/fullchain.pem"
+transport.tls.keyFile = "/etc/frp/privkey.pem"

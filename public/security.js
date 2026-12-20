@@ -124,6 +124,7 @@ export function bindSecurity(expired, applySettings) {
       }
       confirm.close()
       if (action === 'password') return expired()
+      if (action === 'remote-change') return tabs('remotePanel', true)
       if (action === 'configure') {
         applySettings(await r.json())
         return tabs('options', true)
@@ -136,7 +137,10 @@ export function bindSecurity(expired, applySettings) {
       $('currentPassword').value = ''
     }
   }
-  confirm.onclose = () => form.reset()
+  confirm.onclose = () => {
+    form.reset()
+    pending = null
+  }
   $('security').onclick = () => {
     tabs('accountSettings')
     settings.showModal()

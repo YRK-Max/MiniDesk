@@ -61,6 +61,8 @@ function createSource(secure) {
   }
   async function check(origin, retries = 3) {
     if (!secure) return
+    const previous = trusted
+    trusted = null
     probeId = randomUUID()
     try {
       const response = await fetch(origin + '/desk/', {
@@ -74,8 +76,9 @@ function createSource(secure) {
       probeId = null
     }
     if (!trusted && retries > 0) setTimeout(() => check(origin, retries - 1), 30000).unref()
-    console.error('MiniDesk client address:', trusted || 'unverified; account throttling only')
+    if (previous !== trusted || retries > 0)
+      console.error('MiniDesk client address:', trusted || 'unverified; account throttling only')
   }
-  return { get, observe, check }
+  return { get, observe, check, verified: () => !!trusted }
 }
 module.exports = { createSource, deviceName }

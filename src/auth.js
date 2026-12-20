@@ -9,6 +9,7 @@ function createAuth({
   maxSessions = 2,
   workspace,
   preferences,
+  remote,
   idleMs = 900000,
   ttlMs = 8 * 3600000,
   onRevoke,
@@ -17,18 +18,19 @@ function createAuth({
   let password = credentials(db)
   const { username } = password
   const limits = createLimits(db)
-  const name = secure ? '__Host-minidesk' : 'minidesk-local'
+  const cookieName = (edge) => (secure || edge ? '__Host-minidesk' : 'minidesk-local')
   const sessions = new Map()
   const attempts = bucket(4, 12)
   const token = () => crypto.randomBytes(32).toString('hex')
-  function cookie(res, value, age) {
+  function cookie(res, value, age, edge) {
+    const name = cookieName(edge)
     res.setHeader(
       'Set-Cookie',
       name +
         '=' +
         value +
         '; Path=/; ' +
-        (secure ? 'Secure; ' : '') +
+        (secure || edge ? 'Secure; ' : '') +
         'HttpOnly; SameSite=Strict; Max-Age=' +
         age
     )
@@ -58,13 +60,14 @@ function createAuth({
   }
   function get(req) {
     synchronize()
+    const name = cookieName(req.edge)
     const pair = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(name + '='))
     const s = sessions.get(pair?.slice(name.length + 1))
-    return valid(s) ? s : null
+    return valid(s) && s.edge === req.edge ? s : null
   }
   function remaining(s) {
     return {
-      workspace: { ...workspace, settings: !!preferences },
+      workspace: { ...workspace, settings: !!preferences, remoteControl: !!remote && !s.edge },
       remaining: Math.min(s.expires, s.active + idleMs) - Date.now(),
       idleMs,
     }
@@ -87,7 +90,7 @@ function createAuth({
       connect: bucket(2, 12),
     }
     sessions.set(s.token, s)
-    cookie(res, s.token, Math.ceil(ttlMs / 1000))
+    cookie(res, s.token, Math.ceil(ttlMs / 1000), s.edge)
     audit('登录成功', s)
     respond(res, 200, remaining(s))
   }
@@ -97,7 +100,7 @@ function createAuth({
   }
   async function protectedAction(req, res, s, client, action) {
     if (!attempts()) return denied(res, 1000)
-    const data = await body(req, action === 'configure' ? 65536 : 4096)
+    const data = await body(req, ['configure', 'remote-change'].includes(action) ? 65536 : 4096)
     const login = action === 'login'
     if (!data || typeof data.password !== 'string' || data.password.length > 512)
       return respond(res, 400)
@@ -116,8 +119,20 @@ function createAuth({
         return cooldown ? denied(res, cooldown) : respond(res, 403)
       }
       limits.success(key)
-      if (login) return signIn(res, s, client)
+      if (req.edge && !req.edge.active) return respond(res, 403)
+      if (login) return signIn(res, s, { ...client, edge: req.edge })
       if (!valid(s)) return respond(res, 401)
+      if (action === 'remote-change') {
+        const error = await remote.change(data)
+        if (error) return respond(res, 422, { error })
+        audit(
+          { start: '启用远程入口', stop: '关闭远程入口', install: '安装隧道客户端' }[
+            data.operation
+          ],
+          s
+        )
+        return respond(res, 204)
+      }
       if (action === 'configure') {
         const error = preferences.save(data, s)
         if (error) return respond(res, 422, { error })
@@ -140,7 +155,7 @@ function createAuth({
         await password.change(next)
         audit('密码已修改', client)
         for (const other of sessions.values()) revoke(other, '密码已修改，已下线')
-        cookie(res, '', 0)
+        cookie(res, '', 0, s.edge)
       } else if (action === 'revoke') {
         for (const other of sessions.values()) {
           if (other !== s && (data.id === 'others' || data.id === other.id))
@@ -165,14 +180,22 @@ function createAuth({
     const action = req.url.slice('/desk/'.length)
     if (action === 'login') return protectedAction(req, res, s, client, action)
     if (!s) return respond(res, 403)
+    if (remote && !s.edge) {
+      if (action === 'remote-change') return protectedAction(req, res, s, client, action)
+      if (action === 'remote-status' || action === 'remote-test') {
+        if (action === 'remote-test') remote.test()
+        return respond(res, 200, remote.status())
+      }
+    }
     if (action === 'logout') {
       revoke(s, '主动退出')
-      cookie(res, '', 0)
+      cookie(res, '', 0, s.edge)
       return respond(res, 204)
     }
     if (action === 'activity') s.active = Date.now()
     if (action === 'activity' || action === 'check') return respond(res, 200, remaining(s))
-    if (action === 'preferences' && preferences) return respond(res, 200, preferences.read())
+    if (action === 'preferences' && preferences)
+      return respond(res, 200, preferences.read(!!s.edge))
     if (action === 'configure' && preferences) return protectedAction(req, res, s, client, action)
     if (action === 'security') {
       expire()
@@ -226,6 +249,10 @@ function createAuth({
       .sort((a, b) => a.active - b.active)
     while (sessions.size > maxSessions) revoke(oldest.shift(), '会话达到上限，已下线')
   }
-  return { update, get, valid, expire, api, audit, close: () => db.close() }
+  function revokeEdge(edge) {
+    for (const session of sessions.values())
+      if (session.edge === edge) revoke(session, '远程入口已关闭')
+  }
+  return { revokeEdge, update, get, valid, expire, api, audit, close: () => db.close() }
 }
 module.exports = { createAuth }

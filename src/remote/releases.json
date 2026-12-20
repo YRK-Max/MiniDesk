@@ -1,0 +1,23 @@
+{
+  "cloudflared": {
+    "version": "2026.12.2",
+    "files": {
+      "cloudflared-darwin-amd64.tgz": "f64432dc7b116f78f70853900cc2bb2fd8bc2d9b38acd704b23dcdce2cacfa97",
+      "cloudflared-darwin-arm64.tgz": "9a01239dc2fbdb1af4b7ea7230db612069ae2e6a2ca4466ee70e18b04b7156e3",
+      "cloudflared-linux-amd64": "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2",
+      "cloudflared-linux-arm64": "4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947",
+      "cloudflared-windows-amd64.exe": "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264"
+    }
+  },
+  "frp": {
+    "version": "v0.72.1",
+    "files": {
+      "frp_0.72.1_darwin_amd64.tar.gz": "01fd607f73775a79dc7dd4288413b5e0f8efcf790182f05b6ea979e7d88ae039",
+      "frp_0.72.1_darwin_arm64.tar.gz": "05b04f1b23ada78c1bd683f510914e4631e8726a3c069a2ab0327600b0aea6cc",
+      "frp_0.72.1_linux_amd64.tar.gz": "2cd1ea94ad059d457d52a74a5346fa7807ed196187405e834f5547df20ee4394",
+      "frp_0.72.1_linux_arm64.tar.gz": "3e871c34999cc25a20078fe3ccd3e58c6bdd339abe7a07320c5431cb08f0ce2d",
+      "frp_0.72.1_windows_amd64.zip": "a84999c49c57a6a984b294b569b4432529a526d3772e213da21eb8a2802f4e25",
+      "frp_0.72.1_windows_arm64.zip": "3f32faa3c893a044372fd028f4fd52458d5b048337692d92bad812525e41a758"
+    }
+  }
+}

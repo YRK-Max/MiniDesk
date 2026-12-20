@@ -19,6 +19,6 @@ npm start
 
 The setup prompts are in Chinese. Enter a device name, username, port and password of at least 15 characters. For the sequence above decline automatic startup. If you choose automatic startup, use `npm run status` instead of running another server. Open [the local workspace](http://127.0.0.1:8750/desk/) on the host. Use the URL printed by the service if you selected another port.
 
-Private state is stored in `~/.minidesk`. Use `npm run reset-password` on the host to change a forgotten password. The host binds only to 127.0.0.1. For remote access use a dedicated HTTPS origin and a WebSocket-capable proxy. The terminal runs with your host account's privileges. Never share credentials or publish the data directory.
+Private state is stored in `~/.minidesk`. Use `npm run reset-password` on the host to change a forgotten password. The host binds only to 127.0.0.1. On the host, open Settings → 远程访问 to manage an SSH reverse tunnel to an ECS/VPS, Cloudflare Tunnel, FRP or a custom proxy. Configure the dedicated HTTPS hostname and relay first. See the [remote access guide](docs/remote.md) and [ECS Nginx example](deploy/nginx/ecs.conf). The terminal runs with your host account's privileges. Never share credentials or publish the data directory.
 
 [Configuration example](config/example.json) · [Nginx template](deploy/nginx/minidesk.conf) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party fonts](docs/fonts.md)

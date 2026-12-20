@@ -167,6 +167,7 @@
     <nav id="settingsTabs" hidden aria-label="设置分类">
       <button data-page="accountSettings" class="on">账号安全</button>
       <button data-page="options">工作台</button>
+      <button data-page="remotePanel" id="remoteTab" hidden>远程访问</button>
       <button data-page="runtime">运行状态</button>
     </nav>
     <div id="accountSettings">
@@ -266,6 +267,88 @@
       <p id="pending" role="status"></p>
       <button class="primary" id="saveOptions">保存设置</button>
     </form>
+    <div id="remotePanel" hidden>
+      <div class="securityHead">
+        <h3 id="remotePhase">读取中…</h3>
+        <button id="remoteRefresh">刷新</button>
+      </div>
+      <form id="remoteForm" hidden>
+        <label>
+          接入方式
+          <select id="remoteMode">
+            <option value="ssh">ECS / VPS · SSH 反向隧道</option>
+            <option value="cloudflare">Cloudflare Tunnel</option>
+            <option value="frp">FRP 中转</option>
+            <option value="proxy">自定义反向代理</option>
+          </select>
+        </label>
+        <div class="remotePair">
+          <label>
+            外网 HTTPS 地址
+            <input
+              id="remoteOrigin"
+              type="url"
+              placeholder="https://desk.example.com"
+              required
+              maxlength="300"
+            />
+          </label>
+          <label>
+            本机转发入口
+            <input id="ingress" type="number" min="1024" max="65535" required />
+          </label>
+        </div>
+        <div class="remotePair" id="relayFields">
+          <label>
+            中转服务器
+            <input id="relayHost" placeholder="主机名或 IPv4" maxlength="253" required />
+          </label>
+          <label>
+            <span id="portKind">SSH 端口</span>
+            <input id="relayConnect" type="number" min="1" max="65535" value="22" required />
+          </label>
+        </div>
+        <div class="remotePair" id="sshFields">
+          <label>
+            密钥文件名（位于 ~/.ssh/）
+            <input id="relayKey" required value="id_ed25519" maxlength="120" />
+          </label>
+          <label>
+            SSH 账号
+            <input id="relayUser" required placeholder="relay" maxlength="64" />
+          </label>
+        </div>
+        <label id="relayListenField">
+          中转服务器回环端口
+          <input type="number" id="relayListen" value="18750" min="1024" max="65535" required />
+        </label>
+        <label id="remoteTokenField" hidden>
+          <span id="tokenKind"></span>
+          <input id="remoteToken" type="password" autocomplete="off" required maxlength="8192" />
+        </label>
+        <p id="remoteHelp"></p>
+        <div class="securityHead">
+          <small id="remoteClient"></small>
+          <button id="installClient" hidden type="button">安装客户端</button>
+        </div>
+        <p>启用后，持有账号密码的人可从外网访问工作台及已开放的功能。请先配置专用域名和 HTTPS。</p>
+        <button class="primary" id="startRemote">验证密码并启用</button>
+      </form>
+      <div id="remoteLive" hidden>
+        <div class="securityHead">
+          <code id="remoteAddress"></code>
+          <button id="copyRemote">复制地址</button>
+        </div>
+        <p id="remoteRoute"></p>
+        <div id="remoteChecks"></div>
+        <p id="checkTime"></p>
+        <div class="securityHead">
+          <button id="testRemote">测试连接</button>
+          <button id="stopRemote">停止并移除配置</button>
+        </div>
+      </div>
+      <p id="remoteNote" role="status"></p>
+    </div>
     <div id="runtime" hidden>
       <div class="securityHead">
         <h3>主机概览</h3>

@@ -34,14 +34,14 @@ function checkFolders(c) {
 }
 const version = (c) => createHash('sha256').update(JSON.stringify(c)).digest('hex')
 function preferences(target, active, apply) {
-  function read() {
+  function read(viaRemote = false) {
     const saved = load(target)
     return {
       revision: version(saved),
       config: summarize(saved),
       pending: version(active) !== version(saved),
       folders: saved.files.roots.map((r) => r.name),
-      remote: !!active.server.origin,
+      remote: viaRemote || !!active.server.origin,
       runtime: {
         platform: process.platform,
         arch: process.arch,
@@ -66,7 +66,7 @@ function preferences(target, active, apply) {
     if (version(c) !== revision) return '配置已被修改，请重新打开设置。'
     const next = parsed.data
     if (
-      active.server.origin &&
+      (active.server.origin || session?.edge) &&
       ['terminal', 'browser', 'files'].some((key) => next[key] && !c[key].enabled)
     )
       return '新增访问权限请在主机上配置。'

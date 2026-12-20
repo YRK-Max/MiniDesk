@@ -66,6 +66,12 @@ npm start
 
 [查看快捷服务设置截图](docs/images/services.png) · [生效范围和会话说明](docs/configuration.md)
 
+## 从外网访问
+
+默认只在部署主机上运行。本机登录后打开「系统设置 → 远程访问」，选择 ECS / VPS 的 SSH 反向隧道、Cloudflare Tunnel、FRP 或已有 HTTPS 代理。家中主机主动连接中转服务器，公司电脑只需浏览器访问固定地址。先按[远程访问指南](docs/remote.md)配置域名、证书和中转端，再启用入口。
+
+![远程访问设置](docs/images/remote.png)
+
 ## 运维
 
 | 命令 | 作用 |

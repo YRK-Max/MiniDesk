@@ -284,3 +284,78 @@ dialog button:disabled,
     grid-column: 1/-1;
   }
 }
+#remoteForm {
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+#remoteForm label {
+  display: block;
+  font-size: 13px;
+  color: #c1d3d0;
+  min-width: 0;
+}
+#remoteForm input,
+#remoteMode {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  margin: 5px 0 12px;
+  min-width: 0;
+}
+.remotePair {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr);
+  gap: 12px;
+}
+#remotePanel p,
+#remoteClient {
+  color: #a7bcb9;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#remotePanel #remoteHelp,
+#remoteAddress {
+  padding: 10px 12px;
+  background: #10191b;
+  color: #9edfc2;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+#remoteAddress {
+  flex: 1;
+}
+#remoteChecks {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(3, 1fr);
+  font-size: 12px;
+}
+#remoteChecks div {
+  padding: 12px;
+  background: #10191b;
+  border-radius: 10px;
+}
+#remoteChecks strong {
+  display: block;
+  color: #f1bb8a;
+  font-size: 15px;
+  margin-top: 5px;
+}
+#remoteChecks .pass {
+  color: #98efc6;
+}
+#stopRemote,
+#remotePanel #remoteNote {
+  color: #ffbaa5;
+}
+@media (max-width: 430px) {
+  #settingsTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #remoteChecks div {
+    padding: 7px;
+  }
+}
