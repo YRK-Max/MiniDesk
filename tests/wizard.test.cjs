@@ -75,12 +75,19 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   await page.goto(url.href)
   await page.waitForSelector('#next:enabled')
   assert.equal(new URL(page.url()).hash, '')
+  await page.reload()
+  await page.waitForSelector('#next:enabled')
   await shot('setup', '#wizard')
   await page.fill('#user', 'demo')
   for (const f of ['secret', 'repeat']) await page.fill('#' + f, secret)
   await page.click('#next')
   await page.waitForSelector('#features')
+  await page.fill('#port', url.port)
+  await page.waitForSelector('#portStatus.error')
   await page.fill('#port', port)
+  await page.waitForFunction(() =>
+    document.querySelector('#portStatus').textContent.includes('可用 ·')
+  )
   await page.check('#share')
   const folder = path.join(base, 'Share')
   fs.mkdirSync(folder)
@@ -294,3 +301,67 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   assert.equal((await (await api('preferences')).json()).pending, false)
   assert.equal(await page.isVisible('#files'), false)
 })
+test(
+  'trial ignores normal data, previews relay only, and resumes after restart',
+  { timeout: 45000 },
+  async (t) => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-trial-'))
+    const normal = path.join(home, 'normal')
+    const env = { ...process.env, HOME: home, USERPROFILE: home, MINIDESK_HOME: normal }
+    const target = paths(path.join(home, '.minidesk-trial'))
+    const secret = randomBytes(22).toString('hex')
+    const script = 'scripts/trial.js'
+    let server = start(script, env, /http:\/\/127\.0\.0\.1:\d+\/#\w+/)
+    let client
+    t.after(async () => {
+      await client?.close()
+      await stop(server.child)
+      fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 })
+    })
+    const url = await server.ready
+    client = await launchClient()
+    const page = await client.newPage()
+    page.setDefaultTimeout(8000)
+    await page.goto(url)
+    await page.waitForSelector('#next:enabled')
+    assert.equal(await page.textContent('#setupMode'), '本机试用')
+    await page.fill('#user', 'newuser')
+    for (const f of ['secret', 'repeat']) await page.fill('#' + f, secret)
+    await page.click('#next')
+    const port = Number(await page.inputValue('#port'))
+    assert.ok(port >= 9750 && port < 9770)
+    await page.uncheck('#term')
+    await page.click('#next')
+    await page.click('#wizard a')
+    await page.waitForSelector('#username')
+    assert.equal(await page.title(), 'MiniDesk · 本机试用')
+    await page.fill('#username', 'newuser')
+    await page.fill('#key', secret)
+    await page.click('#login button')
+    await page.click('#security')
+    await page.click('#remoteTab')
+    await page.waitForSelector('#remoteForm')
+    assert.equal(await page.isVisible('#startRemote'), false)
+    assert.equal(await page.inputValue('#relayListen'), '19750')
+    assert.ok((await page.context().cookies()).some((c) => c.name === 'minidesk-local-' + port))
+    const origin = 'http://127.0.0.1:' + port
+    const api = (action, data = {}) =>
+      page.request.post(origin + '/desk/' + action, { headers: { origin }, data })
+    const state = await (await api('remote-status')).json()
+    assert.equal(state.trial, true)
+    const result = await api('remote-change', {
+      revision: state.revision,
+      operation: 'start',
+      password: secret,
+      config: { mode: 'proxy', origin: 'https://desk.example.org', ingress: 9751 },
+    })
+    assert.equal(result.status(), 422)
+    assert.equal(fs.existsSync(path.join(target.dir, 'remote.json')), false)
+    assert.equal(fs.existsSync(normal), false)
+    assert.equal(load(target).server.port, port)
+    await stop(server.child)
+    server = start(script, env, /http:\/\/127\.0\.0\.1:\d+\/desk\//)
+    assert.equal(await server.ready, origin + '/desk/')
+    assert.equal(fs.existsSync(normal), false)
+  }
+)

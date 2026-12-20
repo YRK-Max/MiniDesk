@@ -331,7 +331,9 @@
           <small id="remoteClient"></small>
           <button id="installClient" hidden type="button">安装客户端</button>
         </div>
-        <p>启用后，持有账号密码的人可从外网访问工作台及已开放的功能。请先配置专用域名和 HTTPS。</p>
+        <p id="remoteWarning">
+          启用后，持有账号密码的人可从外网访问工作台及已开放的功能。请先配置专用域名和 HTTPS。
+        </p>
         <button class="primary" id="startRemote">验证密码并启用</button>
       </form>
       <div id="remoteLive" hidden>

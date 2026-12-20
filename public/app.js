@@ -113,7 +113,14 @@ $('login').onsubmit = async (e) => {
   }
 }
 post('check')
-  .then(async (r) => (r.ok ? begin(await r.json()) : ($('login').hidden = false)))
+  .then(async (r) => {
+    if (r.headers.get('X-MiniDesk-Trial') === '1') {
+      document.title = 'MiniDesk · 本机试用'
+      $('login').querySelector('h2').textContent = '登录试用工作台'
+    }
+    if (r.ok) return begin(await r.json())
+    $('login').hidden = false
+  })
   .catch(() => ($('login').hidden = false))
 $('logout').onclick = async () => {
   cover(true)

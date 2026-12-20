@@ -51,7 +51,14 @@ export function bindRemote(request, expired) {
             : '未检测到客户端'
           : '✓ 已检测到客户端'
     $('installClient').hidden = !missing || ssh || !!state?.installing
-    $('startRemote').disabled = missing || !!state?.installing
+    $('startRemote').disabled = missing || !!state?.installing || !!state?.trial
+    if (state?.trial) {
+      $('installClient').hidden = true
+      $('startRemote').hidden = true
+      token.disabled = true
+      token.placeholder = '试用时无需填写凭据'
+      $('remoteWarning').textContent = '试用模式仅预览配置，不保存凭据、不启动隧道。'
+    }
   }
   mode.onchange = () => {
     token.value = ''
@@ -76,6 +83,7 @@ export function bindRemote(request, expired) {
       if (!r.ok) throw Error()
       const data = await r.json()
       if (id !== epoch) return
+      if (!state && data.trial) $('relayListen').value = 19750
       state = data
       const c = data.config,
         check = data.check
@@ -161,6 +169,7 @@ export function bindRemote(request, expired) {
     )
   form.onsubmit = (e) => {
     e.preventDefault()
+    if (!state || state.trial) return
     const config = {
       mode: mode.value,
       origin: $('remoteOrigin').value.trim().replace(/\/$/, ''),

@@ -1,5 +1,7 @@
 # MiniDesk
 
+Run `npm run trial -- --open` from a separate checkout for a local trial. It uses `~/.minidesk-trial`, suggests a free port starting at 9750 and disables relay activation. Stop with Ctrl+C and run the command again to resume. The terminal still runs with your actual system permissions.
+
 [简体中文](README.md)
 
 MiniDesk is a single-user, self-hosted workspace for macOS, Windows 11 and Linux. Tested on macOS and a Debian 13 ARM64 VM. Native Windows remains a preview target. It provides a terminal, an optional dedicated Chrome session and opt-in read-only downloads.

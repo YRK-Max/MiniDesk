@@ -96,3 +96,11 @@
   opacity: 0.5;
   cursor: wait;
 }
+#wizard #portStatus {
+  font-size: 13px;
+  color: #91eac0;
+  margin: 0 0 12px;
+}
+#wizard #portStatus.error {
+  color: #ffb596;
+}

@@ -20,6 +20,10 @@ try {
     })
     fs.writeFileSync(stamp, id)
   }
+  if (process.argv.includes('--trial')) {
+    require('./common').run(require('./trial').trial)
+    return
+  }
   const target = require('../src/config').paths()
   if (fs.existsSync(target.file) || fs.existsSync(target.database)) require('../server')
   else require('./common').run(() => require('./web-setup').wizard(target))

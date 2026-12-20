@@ -19,7 +19,19 @@ const payload = z.strictObject({
   browser: z.boolean(),
   folder: z.string(),
 })
-async function wizard(target = paths()) {
+async function suggestedPort(trial) {
+  const first = trial ? 9750 : defaults.server.port
+  for (let port = first; port < first + 20; port++) {
+    try {
+      await checkPort(port)
+      return port
+    } catch {}
+  }
+  throw Error('未找到空闲端口，请检查本机服务。')
+}
+async function wizard(target = paths(), options = {}) {
+  const trial = !!options.trial
+  const port = await suggestedPort(trial)
   if (fs.existsSync(target.file) || fs.existsSync(target.database))
     throw Error('已有配置或账号，拒绝覆盖，请运行 npm start')
   const token = randomBytes(32).toString('hex')
@@ -58,8 +70,18 @@ async function wizard(target = paths()) {
       req.headers.authorization !== 'Bearer ' + token
     )
       return respond(res, 403)
-    if (req.url === '/info')
-      return respond(res, 200, { shell, chrome, terminalName, port: defaults.server.port })
+    if (req.url === '/info') return respond(res, 200, { shell, chrome, terminalName, port, trial })
+    if (req.url === '/port') {
+      const value = (await body(req))?.port
+      if (!Number.isInteger(value) || value < 1024 || value > 65535)
+        return respond(res, 400, { error: '端口范围为 1024–65535。' })
+      try {
+        await checkPort(value)
+        return respond(res, 200, { available: true })
+      } catch {
+        return respond(res, 200, { available: false })
+      }
+    }
     if (req.url !== '/create' || busy) return respond(res, 409)
     busy = true
     try {
@@ -84,7 +106,7 @@ async function wizard(target = paths()) {
       await install(target, c, d.username, d.password)
       done = true
       try {
-        await require('../src/main').main(target)
+        await require('../src/main').main(target, { trial })
         respond(res, 201, { url: checked.origin + '/desk/' })
       } catch (e) {
         process.exitCode = 1
@@ -108,6 +130,7 @@ async function wizard(target = paths()) {
   )
   origin = 'http://127.0.0.1:' + server.address().port
   console.log('仅在部署主机打开以下一次性链接，10 分钟内有效，请勿分享。\n' + origin + '/#' + token)
+  options.onReady?.(origin + '/#' + token)
   const timer = setTimeout(() => {
     server.close()
     if (!busy) server.closeAllConnections()

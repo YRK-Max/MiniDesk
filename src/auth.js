@@ -5,6 +5,7 @@ const { createLimits, bucket } = require('./security/limits')
 const { body, respond } = require('./http')
 function createAuth({
   secure,
+  localPort,
   store,
   maxSessions = 2,
   workspace,
@@ -18,7 +19,7 @@ function createAuth({
   let password = credentials(db)
   const { username } = password
   const limits = createLimits(db)
-  const cookieName = (edge) => (secure || edge ? '__Host-minidesk' : 'minidesk-local')
+  const cookieName = (edge) => (secure || edge ? '__Host-minidesk' : 'minidesk-local-' + localPort)
   const sessions = new Map()
   const attempts = bucket(4, 12)
   const token = () => crypto.randomBytes(32).toString('hex')

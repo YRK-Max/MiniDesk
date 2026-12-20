@@ -6,7 +6,7 @@ const { parse, credentials, command, writePrivate, privateFile } = require('./co
 const { edge } = require('./edge')
 const clients = require('./clients')
 
-function createRemote(dir, port) {
+function createRemote(dir, port, { trial = false } = {}) {
   const file = path.join(dir, 'remote.json')
   let server,
     revoke,
@@ -19,10 +19,11 @@ function createRemote(dir, port) {
   function status() {
     return {
       revision,
+      trial,
       enabled: !!active,
-      saved: fs.existsSync(file),
+      saved: !trial && fs.existsSync(file),
       config: active?.config,
-      ingress: port === 8751 ? 8752 : 8751,
+      ingress: trial ? (port === 9751 ? 9752 : 9751) : port === 8751 ? 8752 : 8751,
       phase: active?.phase || 'off',
       retry: active?.retry || 0,
       checking: !!active?.checking,
@@ -135,6 +136,7 @@ function createRemote(dir, port) {
         ? '请检查主机配置、文件和权限。'
         : e.message
   async function change(data) {
+    if (trial) return '试用模式仅可预览远程设置。'
     if (data.revision !== revision || busy || installing || stopping)
       return '状态已变化，请刷新后重试。'
     busy = true
@@ -180,6 +182,7 @@ function createRemote(dir, port) {
       if (active) void verify(active)
     },
     async bind(app, onRevoke) {
+      if (trial) return
       server = app
       revoke = onRevoke
       if (fs.existsSync(file)) {

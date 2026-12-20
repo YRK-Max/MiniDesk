@@ -7,6 +7,7 @@ const { serve } = require('./assets')
 const { stream } = require('./browser/frames')
 function createService({
   origin,
+  trial = false,
   remote,
   miSans,
   services = [],
@@ -23,6 +24,7 @@ function createService({
   const source = createSource(secure)
   const auth = createAuth({
     ...security,
+    localPort: url.port,
     remote,
     secure,
     workspace: {
@@ -52,6 +54,7 @@ function createService({
   const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
+    if (trial && req.url === '/desk/check') res.setHeader('X-MiniDesk-Trial', '1')
     const expected = req.edge?.origin || origin
     const clientSource = req.edge?.source || source
     res.setHeader('Content-Security-Policy', policy(expected))

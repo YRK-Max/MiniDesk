@@ -16,7 +16,7 @@
             <path opacity=".82" d="M56 1h5v7h-5z" />
           </svg>
         </strong>
-        <span>本机初始化</span>
+        <span id="setupMode">本机初始化</span>
       </div>
       <div class="track">
         <i></i>
@@ -25,7 +25,7 @@
       <section id="account">
         <small>01 / 02</small>
         <h1>创建工作台账号</h1>
-        <p>此账号仅用于登录这台电脑上的 MiniDesk。</p>
+        <p id="accountHint">此账号仅用于登录这台电脑上的 MiniDesk。</p>
         <label>
           用户名
           <input
@@ -68,6 +68,7 @@
             <input id="port" type="number" required min="1024" max="65535" />
           </label>
         </div>
+        <p id="portStatus" role="status"></p>
         <label class="toggle">
           <input type="checkbox" id="term" />
           <span id="shellName"></span>

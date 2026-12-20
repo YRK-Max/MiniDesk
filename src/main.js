@@ -4,11 +4,12 @@ const { createBrowser } = require('./browser')
 const { terminal } = require('./terminal')
 const { openStore } = require('./security/store')
 
-async function main(target = paths()) {
+async function main(target = paths(), { trial = false, onReady } = {}) {
   process.umask(0o077)
   if (process.getuid?.() === 0) throw Error('请用普通用户启动，禁止 root')
   const c = load(target),
     bin = tools(c)
+  if (trial && c.server.origin) throw Error('试用模式仅允许本机访问。')
   const fileRoots = c.files.enabled ? c.files.roots : []
   const { preferences, checkFolders } = require('./preferences')
   checkFolders(c)
@@ -41,8 +42,9 @@ async function main(target = paths()) {
   const initial = modules(c, bin)
   const remote = c.server.origin
     ? null
-    : require('./remote').createRemote(target.dir, c.server.port)
+    : require('./remote').createRemote(target.dir, c.server.port, { trial })
   const app = createService({
+    trial,
     remote,
     miSans,
     origin: c.origin,
@@ -73,6 +75,7 @@ async function main(target = paths()) {
   if (fileRoots.length) require('./files/access').checkRoots(fileRoots)
   app.checkProxy()
   if (remote) await app.startRemote()
+  onReady?.(c.origin + '/desk/')
   let stopping = false
   async function stop() {
     if (stopping) return
