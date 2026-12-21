@@ -71,6 +71,14 @@ test(
     await desktop.keyboard.type('desktop-only')
     await desktop.getByText('desktop-only').first().waitFor()
     const initial = clients().desk
+    // Reproduce a launchd service without a UTF-8 locale, even when tests run inside tmux.
+    for (const key of ['LANG', 'LC_ALL', 'LC_CTYPE', 'TMUX']) {
+      const saved = process.env[key]
+      delete process.env[key]
+      t.after(() => {
+        if (saved !== undefined) process.env[key] = saved
+      })
+    }
     const phone = await open(devices['iPhone 13'])
     async function checkMobile(ready) {
       const deadline = Date.now() + 4000

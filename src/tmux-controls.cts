@@ -3,8 +3,10 @@ import type { Message } from './channel.cts'
 const { promisify }: typeof import('node:util') = require('node:util')
 const { execFile }: typeof import('node:child_process') = require('node:child_process')
 const { bucket }: import('./security/limits.cts').API = require('./security/limits.cts')
+const { log }: import('./log.cts').API = require('./log.cts')
 const { redact }: import('./security/redact.cts').API = require('./security/redact.cts')
 const run = promisify(execFile)
+class ControlError extends Error {}
 export type Pane = {
   id: string
   active: boolean
@@ -48,8 +50,25 @@ function controls(ws: TerminalSocket, { executable, socket, session }: Backend) 
   let queue = Promise.resolve()
   async function invoke(...args: string[]) {
     if (ws.readyState !== 1) throw Error()
-    return (await run(executable, ['-L', socket, ...args], { timeout: 2000, maxBuffer: 262144 }))
-      .stdout
+    // launchd may omit LANG. Without -u tmux replaces tabs and non-ASCII text with underscores.
+    try {
+      return (
+        await run(executable, ['-u', '-L', socket, ...args], { timeout: 2000, maxBuffer: 262144 })
+      ).stdout
+    } catch (error) {
+      if (args[0] === 'list-panes') {
+        log.failure('tmux.layout_failed', error)
+        throw new ControlError('无法读取终端窗口，请检查连接后重试')
+      }
+      if (
+        error instanceof Error &&
+        'stderr' in error &&
+        typeof error.stderr === 'string' &&
+        /no space for new pane|pane too small/i.test(error.stderr)
+      )
+        throw new ControlError('当前窗格空间不足，请收起键盘或旋转屏幕后再分屏')
+      throw error
+    }
   }
   async function inspect() {
     const rows = await invoke('list-panes', '-s', '-t', '=' + session + ':', '-F', format)
@@ -58,8 +77,10 @@ function controls(ws: TerminalSocket, { executable, socket, session }: Backend) 
     for (const row of rows.trimEnd().split('\n')) {
       const [s, id, index, active, zoom, pane, selected, x, y, width, height, program, ...name] =
         row.split('\t')
-      if (!/^\$\d+$/.test(s) || !/^@\d+$/.test(id) || !/^%\d+$/.test(pane) || (sid && sid !== s))
-        throw Error()
+      if (!/^\$\d+$/.test(s) || !/^@\d+$/.test(id) || !/^%\d+$/.test(pane) || (sid && sid !== s)) {
+        log.failure('tmux.layout_invalid')
+        throw new ControlError('无法解析终端窗口列表，请检查 tmux 版本')
+      }
       sid = s
       const info: WindowInfo = windows.get(id) ?? {
         id,
@@ -85,12 +106,12 @@ function controls(ws: TerminalSocket, { executable, socket, session }: Backend) 
   async function act(m: Message) {
     const { windows, sid } = await inspect()
     const current = windows.find((w) => w.active)
-    if (!current) throw Error()
+    if (!current) throw new ControlError('未找到当前窗口，请刷新窗口列表')
     const target = typeof m.window === 'string' ? windows.find((w) => w.id === m.window) : current
-    if (!target) throw Error()
+    if (!target) throw new ControlError('该窗口已关闭，请刷新窗口列表')
     const win = sid + ':' + target.id
     const pane = target.panes.find((p) => p.active)
-    if (!pane) throw Error()
+    if (!pane) throw new ControlError('未找到当前窗格，请刷新窗口列表')
     const active = win + '.' + pane.id
     switch (m.action) {
       case 'list':
@@ -154,11 +175,12 @@ function controls(ws: TerminalSocket, { executable, socket, session }: Backend) 
           m.name.length > 48 ||
           /[;\x00-\x1f\x7f]/.test(m.name)
         )
-          throw Error()
+          throw new ControlError('窗口名需为 1 至 48 个字符，不能包含分号或控制字符')
         await invoke('rename-window', '-t', win, '--', m.name.trim())
         break
       case 'close':
-        if (typeof m.window !== 'string' || windows.length <= 1) throw Error()
+        if (typeof m.window !== 'string') throw Error()
+        if (windows.length <= 1) throw new ControlError('请保留最后一个窗口')
         await invoke('kill-window', '-t', win)
         break
       default:
@@ -176,8 +198,13 @@ function controls(ws: TerminalSocket, { executable, socket, session }: Backend) 
     queue = queue.then(async () => {
       try {
         reply(await act(m))
-      } catch {
-        reply([], '操作未完成，请刷新窗口列表并检查窗格大小')
+      } catch (error) {
+        if (ws.readyState !== 1) return
+        if (error instanceof ControlError) reply([], error.message)
+        else {
+          log.failure('tmux.action_failed', error)
+          reply([], '终端操作失败，请刷新窗口列表后重试')
+        }
       } finally {
         pending--
       }

@@ -2,6 +2,9 @@
 type Failure =
   | 'account.request_failed'
   | 'channel.start_failed'
+  | 'tmux.layout_failed'
+  | 'tmux.layout_invalid'
+  | 'tmux.action_failed'
   | 'browser.shutdown_failed'
   | 'browser.encoding_failed'
   | 'browser.ack_timeout'
