@@ -9,9 +9,9 @@ async function children(parent, budget) {
     if (budget.cancelled?.()) reject(409)
     if (!allowed(entry.name) || entry.isSymbolicLink()) continue
     try {
-      entries.push(await inspect(parent.root, [...parent.parts, entry.name]))
+      entries.push(await inspect(parent.root, [...parent.parts, entry.name], parent))
     } catch (e) {
-      if (e.status !== 403 && e.code !== 'ENOENT') throw e
+      if (e.status !== 403 && !['ENOENT', 'EACCES', 'EPERM'].includes(e.code)) throw e
     }
   }
   return entries
@@ -40,7 +40,7 @@ async function prepare(parent, names, cancelled) {
     items.push({ ...item, relative: item.parts.slice(parent.parts.length).join('/') })
     if (item.dir) for (const sub of await children(item, budget)) await add(sub)
   }
-  for (const name of names) await add(await inspect(parent.root, [...parent.parts, name]))
+  for (const name of names) await add(await inspect(parent.root, [...parent.parts, name], parent))
   const zip = names.length > 1 || items[0].dir
   const name = names.length === 1 ? names[0] + (zip ? '.zip' : '') : 'MiniDesk.zip'
   return { items, zip, name }

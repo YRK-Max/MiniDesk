@@ -47,8 +47,13 @@ async function setup() {
     })
   if (!batch && (await confirm({ message: '开放一个只读下载目录？', default: false }))) {
     const folder = fs.realpathSync(await input({ message: '文件夹的完整路径' }))
+    if (folder === path.parse(folder).root)
+      console.warn('授权磁盘根目录将开放系统账户可读取且未被过滤的文件。')
     if (!fs.statSync(folder).isDirectory()) throw Error('需要目录')
-    c.files = { enabled: true, roots: [{ name: path.basename(folder), path: folder }] }
+    c.files = {
+      enabled: true,
+      roots: [{ name: path.basename(folder) || path.parse(folder).root, path: folder }],
+    }
   }
   const checked = validate(c, target)
   tools(checked)

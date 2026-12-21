@@ -101,7 +101,10 @@ async function wizard(target = paths(), options = {}) {
       if (d.folder) {
         if (!require('../src/platform').localPath(d.folder)) throw Error('请输入下载目录的绝对路径')
         const folder = fs.realpathSync(d.folder)
-        c.files = { enabled: true, roots: [{ name: path.basename(folder), path: folder }] }
+        c.files = {
+          enabled: true,
+          roots: [{ name: path.basename(folder) || path.parse(folder).root, path: folder }],
+        }
       }
       const checked = validate(c, target)
       tools(checked)

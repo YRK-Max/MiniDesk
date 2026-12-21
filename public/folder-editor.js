@@ -57,7 +57,8 @@ export function folderEditor() {
           ? '可在这里撤销授权。新增或编辑目录，请在部署主机打开 http://127.0.0.1:' +
             data.runtime.port +
             '/desk/ 进入工作台设置。'
-          : '填写主机上的完整文件夹路径。') + '移除授权不会删除文件。'
+          : '填写主机上的绝对路径。可使用 / 或 Windows 盘符根目录，授权范围会扩大到整盘。') +
+        '移除授权不会删除文件。'
     },
     changes() {
       const value = read()

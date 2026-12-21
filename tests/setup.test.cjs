@@ -33,6 +33,12 @@ test('strict configuration and safe defaults', () => {
     })
   )
   assert.throws(() => validate({ ...defaults, password: 'plaintext' }))
+  const disk = path.parse(root).root
+  const withFolder = (folder) =>
+    validate({ ...defaults, files: { enabled: true, roots: [{ name: disk, path: folder }] } })
+  assert.doesNotThrow(() => withFolder(disk))
+  assert.throws(() => withFolder(root))
+  assert.throws(() => withFolder(paths().dir))
   assert.throws(() => paths(root))
 })
 test('clean setup, permissions, disabled modules and live local password reset', async (t) => {

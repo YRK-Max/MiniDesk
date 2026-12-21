@@ -198,3 +198,33 @@ test('Chrome file panel, native downloads and filtered ZIP', async (t) => {
   await page.waitForSelector('.fileEntry')
   assert.equal(await page.isVisible('#filePassword'), false)
 })
+test('disk root permits regular downloads and excludes runtime data from listing, paths and ZIPs', async (t) => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'md-disk-')))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const dataDir = path.join(dir, 'state')
+  fs.mkdirSync(dataDir)
+  fs.writeFileSync(path.join(dataDir, 'config.json'), 'private')
+  fs.writeFileSync(path.join(dir, 'public.txt'), 'ok')
+  const disk = path.parse(dir).root
+  const parts = path.relative(disk, dir).split(path.sep)
+  const parent = await inspect(disk, parts, { dataDir })
+  const { list } = require('../src/files/listing')
+  assert.deepEqual(
+    (await list(parent)).map((e) => e.name),
+    ['public.txt']
+  )
+  const job = await prepare(parent, ['public.txt'])
+  const handle = await openChecked(job.items[0])
+  try {
+    assert.equal(await handle.readFile('utf8'), 'ok')
+  } finally {
+    await handle.close()
+  }
+  await assert.rejects(inspect(disk, [...parts, 'state', 'config.json'], { dataDir }), {
+    status: 403,
+  })
+  await assert.rejects(prepare(parent, ['state']), { status: 403 })
+  const zip = await prepare(await inspect(disk, parts.slice(0, -1), { dataDir }), [parts.at(-1)])
+  assert.equal(zip.items.length, 2)
+  if (process.platform !== 'win32') await assert.rejects(inspect('/', ['dev']), { status: 403 })
+})

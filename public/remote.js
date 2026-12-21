@@ -110,7 +110,10 @@ export function bindRemote(request, expired) {
         ? '当前通过外网访问。请在部署主机打开 http://127.0.0.1:' +
           data.localPort +
           '/desk/ 登录后管理连接。'
-        : data.error
+        : data.error ||
+          (live
+            ? '如需切换接入方式，请先记下当前参数，再停止并移除配置。选择新方式并启用后立即生效。'
+            : '')
       $('stopRemote').hidden = !!data.readOnly
       if (live) {
         $('copyRemote').hidden = !c

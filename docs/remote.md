@@ -55,6 +55,10 @@ FRP 在 ECS 使用 [frps 示例](../deploy/frp/frps.toml.example)，启动前给
 
 同机代理直接采用 ECS 模板，将上游改为 `127.0.0.1:8751`。保留原始 Host、Origin 和升级头。代理需覆盖来自客户端的来源地址头。
 
+## 更换接入方式
+
+部署主机可以随时切换接入方式。先准备新方式的域名、证书、代理或隧道，在本机登录后打开「系统设置 → 远程访问」，记下原有连接参数并确认能重新取得令牌。选择「停止并移除配置」，验证密码，再选择新方式，填写参数并启用。切换期间公网连接会断开，本机仍可操作。检查 HTTPS 和 WebSocket，从外网登录验证。保留原域名时还要让 DNS 和代理指向新入口。仅重启会沿用已保存的配置。
+
 ## 运维与迁移
 
 - 安装 Cloudflare 或 FRP 客户端可在页面复验密码操作，也可在主机运行 `npm run tunnel:install -- cloudflare` 或 `npm run tunnel:install -- frp`。安装程序需要 curl，归档包还需要 tar。它从官方 GitHub Release 下载指定版本，核对[固定 SHA-256](../src/remote/releases.json)后放入数据目录的 bin。系统已有兼容版本时也能直接使用。

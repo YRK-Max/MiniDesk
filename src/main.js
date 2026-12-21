@@ -44,6 +44,7 @@ async function main(target = paths(), { trial = false, onReady } = {}) {
     ? null
     : require('./remote').createRemote(target.dir, c.server.port, { trial })
   const app = createService({
+    dataDir: target.dir,
     trial,
     remote,
     miSans,

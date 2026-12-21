@@ -259,6 +259,11 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   await save({ ...live.config, files: true })
   assert.equal((await api('files/roots')).status(), 403)
   assert.equal((await api('files-enable', { password: secret })).status(), 204)
+  const disk = path.parse(folder).root
+  await save({ ...live.config, files: true, roots: [{ name: 'Disk', path: disk }] })
+  assert.equal((await api('files-enable', { password: secret })).status(), 204)
+  assert.deepEqual(await (await api('files/roots')).json(), ['Disk'])
+  assert.equal((await api('files/list', { root: 0, parts: [] })).status(), 200)
   const extra = fs.realpathSync(fs.mkdtempSync(path.join(base, 'more')))
   const roots = [{ name: 'Another', path: extra }]
   await save({ ...live.config, files: true, roots })

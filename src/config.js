@@ -112,12 +112,12 @@ function validate(value, target = paths()) {
   if (c.files.enabled && !c.files.roots.length) throw Error('启用文件下载必须指定授权目录')
   for (const entry of c.files.roots) {
     const p = path.resolve(entry.path)
+    if (entry.path === path.parse(p).root) continue
     if (
-      p === path.parse(p).root ||
       inside(p, os.homedir()) ||
       [root, target.dir].some((protectedDir) => inside(protectedDir, p) || inside(p, protectedDir))
     )
-      throw Error('不能授权系统根目录、整个主目录、源码或运行数据目录')
+      throw Error('不能直接授权整个主目录、源码或运行数据目录')
   }
   if (
     new Set(c.services.map((s) => s.port)).size !== c.services.length ||
