@@ -36,7 +36,8 @@ test('strict configuration and safe defaults', () => {
   const disk = path.parse(root).root
   const withFolder = (folder) =>
     validate({ ...defaults, files: { enabled: true, roots: [{ name: disk, path: folder }] } })
-  assert.doesNotThrow(() => withFolder(disk))
+  assert.throws(() => withFolder(disk), /根目录/)
+  assert.throws(() => withFolder(disk + 'folder' + path.sep + '..'), /根目录/)
   assert.throws(() => withFolder(root))
   assert.throws(() => withFolder(paths().dir))
   assert.throws(() => paths(root))
@@ -78,6 +79,14 @@ test('clean setup, permissions, disabled modules and live local password reset',
         'True'
       )
     }
+    const raw = JSON.parse(fs.readFileSync(target.file))
+    const disk = { name: 'Disk', path: path.parse(dir).root }
+    const folder = { name: 'Shared', path: path.join(parent, 'share') }
+    for (const roots of [[disk], [disk, folder]]) {
+      fs.writeFileSync(target.file, JSON.stringify({ ...raw, files: { enabled: true, roots } }))
+      assert.deepEqual(load(target).files, { enabled: roots.length === 2, roots: roots.slice(1) })
+    }
+    fs.writeFileSync(target.file, JSON.stringify(raw))
     const c = load(target)
     if (process.platform === 'darwin')
       execFileSync('/usr/bin/plutil', ['-lint', '-'], { input: plist(target).content })

@@ -27,7 +27,8 @@ function deviceName(ua = '') {
 // or appends to a caller-supplied value. Fail closed to account-only throttling.
 function createSource(secure) {
   let trusted = null,
-    probeId
+    probeId,
+    reason
   function value(req, header) {
     const raw = req.headers[header]
     if (typeof raw !== 'string') return ''
@@ -51,18 +52,25 @@ function createSource(secure) {
     )
       return
     probeId = null
+    reason = undefined
     for (const header of ['x-real-ip', 'x-forwarded-for']) {
       const ip = value(req, header)
-      if (ip && ![marker, '127.0.0.1', '::1'].includes(ip)) {
+      if (!ip) continue
+      if (ip === marker) reason ??= '代理原样转发了测试地址，请检查来源地址头覆盖设置。'
+      else if (ip === '127.0.0.1' || ip === '::1') reason = '代理传回了本机回环地址，请检查代理链。'
+      else {
+        reason = undefined
         trusted = header
-        break
+        return
       }
     }
+    reason ??= '代理未提供有效的来源地址头。'
   }
   async function check(origin, retries = 3) {
     if (!secure) return
     const previous = trusted
     trusted = null
+    reason = '未收到带检测标识的回访请求，请检查代理转发、缓存和前置登录页。'
     probeId = randomUUID()
     try {
       const response = await fetch(origin + '/desk/', {
@@ -70,14 +78,18 @@ function createSource(secure) {
         signal: AbortSignal.timeout(6500),
         headers: { 'x-minidesk-check': probeId, 'x-real-ip': marker, 'x-forwarded-for': marker },
       })
+      if (probeId && !response.ok)
+        reason = '回访返回 HTTP ' + response.status + '，请检查重定向和网关限制。'
       await response.body?.cancel()
     } catch {
+      if (probeId) reason = '公网回访未能完成，请检查网络、域名和证书。'
     } finally {
       probeId = null
     }
     if (!trusted && retries > 0) setTimeout(() => check(origin, retries - 1), 30000).unref()
     if (previous !== trusted || retries > 0)
       console.error('MiniDesk client address:', trusted || 'unverified; account throttling only')
+    return reason
   }
   return { get, observe, check, verified: () => !!trusted }
 }

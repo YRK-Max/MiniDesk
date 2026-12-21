@@ -1,3 +1,4 @@
+const { isDiskRoot } = require('../platform')
 const fs = require('node:fs/promises')
 const { constants } = require('node:fs')
 const path = require('node:path')
@@ -22,37 +23,26 @@ function allowed(name) {
     )
   )
 }
-// Compare directory identities as well as names, including aliases on case-insensitive volumes.
-async function diskExclusions(dataDir) {
-  const config = require('../config')
-  const dirs = [config.root]
-  if (dataDir) dirs.push(dataDir)
-  return Promise.all(
-    dirs.map(async (dir) => {
-      const stat = await fs.stat(dir)
-      return { dev: stat.dev, ino: stat.ino }
-    })
+async function inspect(root, parts) {
+  if (
+    !root ||
+    isDiskRoot(root) ||
+    !Array.isArray(parts) ||
+    parts.length > 64 ||
+    !parts.every(allowed)
   )
-}
-async function inspect(root, parts, { exclusions, dataDir } = {}) {
-  if (!root || !Array.isArray(parts) || parts.length > 64 || !parts.every(allowed)) reject()
-  if (root === path.parse(root).root) {
-    if (root === '/' && ['proc', 'sys', 'dev'].includes(parts[0])) reject()
-    exclusions ??= await diskExclusions(dataDir)
-  }
+    reject()
   let file = root
   let stat = await fs.lstat(file)
   if (!stat.isDirectory()) reject()
   for (const name of parts) {
     file = path.join(file, name)
     stat = await fs.lstat(file)
-    if (exclusions?.some((dir) => dir.dev === stat.dev && dir.ino === stat.ino)) reject()
     if (process.platform === 'win32' && (await fs.realpath(file)) !== file) reject()
     if (!stat.isDirectory() && !(stat.isFile() && stat.nlink === 1)) reject()
   }
   return {
     root,
-    exclusions,
     parts,
     file,
     dir: stat.isDirectory(),
@@ -69,7 +59,7 @@ async function openChecked(item) {
   )
   try {
     const stat = await handle.stat()
-    const current = await inspect(item.root, item.parts, item)
+    const current = await inspect(item.root, item.parts)
     if (
       !stat.isFile() ||
       stat.nlink !== 1 ||

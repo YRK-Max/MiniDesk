@@ -11,6 +11,10 @@ function localPath(s, platform = process.platform) {
         !s.split(/[\\/]/).some((part) => /[. ]$/.test(part))
     : s.startsWith('/')
 }
+function isDiskRoot(folder) {
+  const resolved = path.resolve(folder)
+  return resolved === path.parse(resolved).root
+}
 function inside(base, file, api = path) {
   const rel = api.relative(base, file)
   return rel === '' || (rel !== '..' && !rel.startsWith('..' + api.sep) && !api.isAbsolute(rel))
@@ -102,6 +106,7 @@ module.exports = {
   windows,
   terminalName,
   localPath,
+  isDiskRoot,
   inside,
   candidates,
   powershell,

@@ -89,6 +89,18 @@ dialog button:disabled,
   border-bottom: 1px solid #29373a;
   overflow-wrap: anywhere;
 }
+#devices > .securityRow:last-child {
+  border-bottom: 0;
+}
+#sourceHelp {
+  font-size: 13px;
+  color: #afbfbd;
+  line-height: 1.6;
+  margin: 8px 0 12px;
+}
+#sourceHelp summary {
+  cursor: pointer;
+}
 .securityRow small,
 #securitySummary,
 #actionInfo,

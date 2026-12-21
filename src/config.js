@@ -1,4 +1,11 @@
-const { windows, localPath, inside, candidates, privateDirectory } = require('./platform')
+const {
+  windows,
+  localPath,
+  isDiskRoot,
+  inside,
+  candidates,
+  privateDirectory,
+} = require('./platform')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -92,7 +99,7 @@ function findTool(name, override) {
     }
   })
 }
-function validate(value, target = paths()) {
+function validate(value, target = paths(), fromDisk = false) {
   const parsed = schema.safeParse(value)
   if (!parsed.success)
     throw Error(
@@ -109,10 +116,18 @@ function validate(value, target = paths()) {
     if (!url || url.protocol !== 'https:' || url.origin !== c.server.origin)
       throw Error('server.origin 应为 https://域名（无路径或末尾斜线），本机模式请使用 null')
   }
+  if (fromDisk) {
+    // Previously allowed disk roots must not prevent startup or remain accessible.
+    const roots = c.files.roots.filter((r) => !isDiskRoot(r.path))
+    if (roots.length !== c.files.roots.length) {
+      c.files.roots = roots
+      if (!roots.length) c.files.enabled = false
+    }
+  }
   if (c.files.enabled && !c.files.roots.length) throw Error('启用文件下载必须指定授权目录')
   for (const entry of c.files.roots) {
     const p = path.resolve(entry.path)
-    if (entry.path === path.parse(p).root) continue
+    if (isDiskRoot(p)) throw Error('不能授权磁盘根目录，请选择具体的子目录。')
     if (
       inside(p, os.homedir()) ||
       [root, target.dir].some((protectedDir) => inside(protectedDir, p) || inside(p, protectedDir))
@@ -130,7 +145,8 @@ function load(target = paths()) {
   if (!fs.existsSync(target.file) || !fs.existsSync(target.database))
     throw Error('尚未初始化或数据不完整，请检查 MINIDESK_HOME 或运行 npm run setup')
   directory(target)
-  return validate(JSON.parse(fs.readFileSync(target.file, 'utf8')), target)
+  const saved = JSON.parse(fs.readFileSync(target.file, 'utf8'))
+  return validate(saved, target, true)
 }
 function tools(c) {
   const list = {}

@@ -110,10 +110,10 @@ export function bindPreferences(request, expired) {
     const changes = dirs.changes()
     if (changes) {
       Object.assign(config, changes)
-      if (changes.roots?.some((r) => /^(?:\/|[a-z]:[\\/])$/i.test(r.path)))
-        warnings.push(
-          '授权磁盘根目录后，远程登录者可下载当前系统账户能读取且未被过滤的文件，包括个人文件。'
-        )
+      if (changes.roots?.some((r) => /^(?:\/|[a-z]:[\\/])$/i.test(r.path))) {
+        $('securityError').textContent = '不能授权磁盘根目录，请选择具体的子目录。'
+        return
+      }
       warnings.push('目录变更将使现有下载授权及链接失效。')
     }
     if (original.terminal && !config.terminal)

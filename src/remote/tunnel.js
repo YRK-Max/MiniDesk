@@ -41,8 +41,20 @@ async function openTunnel(item, cmd, server, revoke, probing = false) {
       if (child) schedule(500)
       return
     }
-    if (!probing && (state.result?.https !== result.https || state.result?.ws !== result.ws))
-      console.log('MiniDesk remote check', { https: result.https, ws: result.ws })
+    if (
+      !probing &&
+      (state.result?.https !== result.https ||
+        state.result?.ws !== result.ws ||
+        state.result?.source !== result.source ||
+        state.result?.sourceHint !== result.sourceHint)
+    ) {
+      if (result.sourceHint) console.log('MiniDesk source check', result.sourceHint)
+      console.log('MiniDesk remote check', {
+        https: result.https,
+        ws: result.ws,
+        source: result.source,
+      })
+    }
     state.result = result
     if (result.https && result.ws) {
       state.retry = 0

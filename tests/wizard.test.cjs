@@ -121,6 +121,12 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   await page.click('#dismiss')
   await page.click('#security')
   assert.equal(await page.locator('#fontCredit').count(), 0)
+  assert.equal(
+    await page
+      .locator('#devices .securityRow:last-child')
+      .evaluate((el) => getComputedStyle(el).borderBottomWidth),
+    '0px'
+  )
   await page.click('#remoteTab')
   await page.fill('#remoteOrigin', 'https://desk.example.org')
   await page.fill('#relayHost', 'relay.example.org')
@@ -281,10 +287,17 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   assert.equal((await api('files/roots')).status(), 403)
   assert.equal((await api('files-enable', { password: secret })).status(), 204)
   const disk = path.parse(folder).root
-  await save({ ...live.config, files: true, roots: [{ name: 'Disk', path: disk }] })
-  assert.equal((await api('files-enable', { password: secret })).status(), 204)
-  assert.deepEqual(await (await api('files/roots')).json(), ['Disk'])
-  assert.equal((await api('files/list', { root: 0, parts: [] })).status(), 200)
+  const revisionBefore = (await (await api('preferences')).json()).revision
+  const refused = await configure(
+    { ...live.config, files: true, roots: [{ name: 'Disk', path: disk }] },
+    revisionBefore
+  )
+  assert.equal(refused.status(), 422)
+  assert.equal((await (await api('preferences')).json()).revision, revisionBefore)
+  assert.deepEqual(
+    await (await api('files/roots')).json(),
+    saved.files.roots.map((r) => r.name)
+  )
   const extra = fs.realpathSync(fs.mkdtempSync(path.join(base, 'more')))
   const roots = [{ name: 'Another', path: extra }]
   await save({ ...live.config, files: true, roots })

@@ -176,3 +176,36 @@ test('legacy import, staged edits, restore, credential isolation and deletion', 
   store.remove(f.id)
   assert.deepEqual(fs.readdirSync(dir), ['remote.json'])
 })
+
+test('source check distinguishes an unchanged marker from proxy-supplied addresses', async (t) => {
+  const source = require('../src/security/source').createSource(true)
+  let rewrite = () => {}
+  const proxy = http.createServer((req, res) => {
+    rewrite(req.headers)
+    source.observe(req)
+    res.end()
+  })
+  proxy.listen(0, '127.0.0.1')
+  await once(proxy, 'listening')
+  t.after(() => proxy.close())
+  const check = () => source.check('http://127.0.0.1:' + proxy.address().port, 0)
+  assert.match(await check(), /原样转发/)
+  assert.equal(source.verified(), false)
+  for (const header of ['x-real-ip', 'x-forwarded-for']) {
+    rewrite = (h) => {
+      h[header] = header === 'x-real-ip' ? '198.51.100.5' : h[header] + ', 198.51.100.5'
+    }
+    assert.equal(await check(), undefined)
+    assert.equal(source.verified(), true)
+    assert.equal(
+      source.get({ headers: { [header]: '198.51.100.7' }, socket: { remoteAddress: '127.0.0.1' } })
+        .source,
+      '198.51.100.7'
+    )
+  }
+  rewrite = (h) => {
+    h['x-real-ip'] = '127.0.0.1'
+  }
+  assert.match(await check(), /回环地址/)
+  assert.equal(source.verified(), false)
+})

@@ -293,7 +293,11 @@ export function bindRemote(request, expired) {
         $('checkTime').textContent = check
           ? '上次检测 ' +
             new Date(check.time).toLocaleTimeString() +
-            (check.https ? '' : ' · 检查 DNS、证书和代理上游端口。')
+            (check.https
+              ? check.sourceHint
+                ? ' · ' + check.sourceHint
+                : ''
+              : ' · 检查 DNS、证书和代理上游端口。')
           : ''
       }
       if (data.enabled || locked)

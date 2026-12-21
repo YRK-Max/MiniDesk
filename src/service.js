@@ -17,7 +17,6 @@ function createService({
   browser,
   security,
   fileRoots = [],
-  dataDir,
 }) {
   const url = new URL(origin)
   const secure = url.protocol === 'https:'
@@ -46,7 +45,7 @@ function createService({
         }
     },
   })
-  let files = require('./files').createFiles(auth, fileRoots, dataDir)
+  let files = require('./files').createFiles(auth, fileRoots)
   const policy = (address) =>
     "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src blob:; connect-src 'self' " +
     address.replace(/^http/, 'ws') +
@@ -167,7 +166,7 @@ function createService({
     if (rootsChanged) {
       files.stop()
       fileRoots = modules.fileRoots
-      files = require('./files').createFiles(auth, fileRoots, dataDir)
+      files = require('./files').createFiles(auth, fileRoots)
     }
     if (!browser && modules.browser) browser = modules.browser(shutdown)
     for (const client of ws.clients) {

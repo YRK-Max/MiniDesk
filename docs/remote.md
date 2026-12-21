@@ -55,6 +55,21 @@ FRP 在 ECS 使用 [frps 示例](../deploy/frp/frps.toml.example)，启动前给
 
 同机代理直接采用 ECS 模板，将上游改为 `127.0.0.1:8751`。保留原始 Host、Origin 和升级头。代理需覆盖来自客户端的来源地址头。
 
+## 来源地址验证
+
+此项检查用于判断代理转发的客户端 IP 能否用于登录失败限流和安全记录。它不会要求用户发送验证码或把办公网络 IP 加入白名单。
+
+1. 在部署主机登录「系统设置 → 远程访问」。启用入口后点击「测试连接」，等待检测完成。公网访问页面只能查看结果。未启用配置的「测试」仅检查 HTTPS 和 WebSocket。
+2. MiniDesk 自动回访公网域名，在请求中携带随机标识和测试 IP。它会依次检查 X-Real-IP、X-Forwarded-For 的最后一项，查找与测试值不同且非本机回环地址的有效 IP。若未验证，来源显示为未知，仍有全局限流。先检查 HTTPS 回访、代理缓存和前置登录页。
+3. 若 Nginx 直接接收公网请求，在 `location /desk/` 中按[模板](../deploy/nginx/ecs.conf)覆盖来源头，运行 `nginx -t` 检查配置，重载后重新测试。[Nginx 代理头说明](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header)
+
+```nginx
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
+```
+
+通过只说明本次探测收到了符合条件的地址。若前方还有 CDN 或负载均衡器，结果可能是中间代理的 IP。按[可信代理链说明](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For#security_and_privacy_concerns)核对代理范围，并用已知出口的外网设备登录，对照「账号安全 → 在线设备」显示的来源。不要直接信任客户端传来的地址头。
+
 ## 更换接入方式
 
 部署方式随时可以改，无需重新初始化。用部署主机上的浏览器登录「系统设置 → 远程访问」。通过公网登录只能查看当前连接状态。

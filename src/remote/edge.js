@@ -58,7 +58,7 @@ function edge(config, server, probeOnly = false) {
           controller.signal.addEventListener('abort', () => ws.terminate(), { once: true })
         })
         if (entry.active && !probeOnly) {
-          await source.check(origin, 0)
+          status.sourceHint = await source.check(origin, 0)
           status.source = source.verified()
         }
       }

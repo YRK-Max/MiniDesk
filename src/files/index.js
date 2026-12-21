@@ -5,7 +5,7 @@ const { list, prepare } = require('./listing')
 const { download } = require('./download')
 const { bucket } = require('../security/limits')
 
-function createFiles(auth, roots, dataDir) {
+function createFiles(auth, roots) {
   const active = new Map()
   let stopping = false
   function revoke(session) {
@@ -43,7 +43,7 @@ function createFiles(auth, roots, dataDir) {
         )
       const data = await body(req, 65536)
       if (!data || !Number.isInteger(data.root) || !roots[data.root]) reject(400)
-      const parent = await inspect(roots[data.root].path, data.parts, { dataDir })
+      const parent = await inspect(roots[data.root].path, data.parts)
       if (req.url === '/desk/files/list')
         return respond(res, 200, await list(parent, () => res.destroyed))
       if (req.url !== '/desk/files/prepare') reject(404)

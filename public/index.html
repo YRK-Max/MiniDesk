@@ -443,6 +443,17 @@
         <p id="remoteRoute"></p>
         <div id="remoteChecks"></div>
         <p id="checkTime"></p>
+        <details id="sourceHelp">
+          <summary>如何验证来源地址？</summary>
+          <p>
+            MiniDesk 自动回访公网入口，检查代理是否传递了可用的客户端
+            IP，用于登录限流和安全记录。无需输入验证码。
+          </p>
+          <p>
+            请先确认 HTTPS 已通过。若来源地址未验证，检查最外层代理是否正确设置 X-Real-IP 或
+            X-Forwarded-For，再在部署主机点击「测试连接」。多层代理还需核对可信代理范围。
+          </p>
+        </details>
         <div class="securityHead">
           <button id="testRemote">测试连接</button>
           <button id="stopRemote">停止并保留配置</button>

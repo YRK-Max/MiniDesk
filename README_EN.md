@@ -23,6 +23,8 @@ The setup prompts are in Chinese. Enter a device name, username, port and a 10�
 
 Private state is stored in `~/.minidesk`. Use `npm run reset-password` on the host to change a forgotten password. The host binds only to 127.0.0.1. On the host, open Settings → 远程访问 to manage an SSH reverse tunnel to an ECS/VPS, Cloudflare Tunnel, FRP or a custom proxy. Configure the dedicated HTTPS hostname and relay first. See the [remote access guide](docs/remote.md) and [ECS Nginx example](deploy/nginx/ecs.conf). The terminal runs with your host account's privileges. Never share credentials or publish the data directory.
 
+Follow the [four setup walkthroughs](README.md#四种接入方式的操作步骤) and the [client IP verification guide](docs/remote.md#来源地址验证). Share specific folders only. Disk roots are excluded.
+
 Save and test multiple profiles on the host. Edits stay pending until applied. MiniDesk checks HTTPS and WebSocket before and after switching and tries to restore the previous connection on failure. Shared ports or tunnels require a brief interruption and confirmation.
 
 [Configuration example](config/example.json) · [Nginx template](deploy/nginx/minidesk.conf) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party fonts](docs/fonts.md)
