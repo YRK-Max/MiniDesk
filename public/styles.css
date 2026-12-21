@@ -129,6 +129,10 @@ select {
 select:enabled:is(:hover, :focus-visible) {
   --chevron: #98efc6;
 }
+select:focus-visible {
+  outline: 2px solid #87d9c0;
+  outline-offset: 2px;
+}
 @media (forced-colors: active) {
   select {
     appearance: auto;
@@ -428,6 +432,7 @@ footer kbd {
   position: relative;
 }
 #browserBar {
+  container-type: inline-size;
   background: #1b2428;
   border-bottom: 1px solid #39464b;
   padding: 6px;
@@ -482,9 +487,15 @@ footer kbd {
   border: 0;
   background: none;
 }
+#engine {
+  font-size: 12px;
+  max-width: 122px;
+  padding-block: 6px;
+  padding-inline-start: 10px;
+}
 #address {
   flex: 1;
-  min-width: 40px;
+  min-width: 0;
   margin: 0;
   padding: 7px 11px;
   background: #111a1d;
@@ -493,6 +504,28 @@ footer kbd {
 }
 #address:focus {
   outline: 1px solid #87d9c0;
+}
+#nav > * {
+  min-height: 36px;
+}
+@container (max-width: 450px) {
+  #nav button {
+    padding-inline: 6px;
+  }
+}
+@container (max-width: 340px) {
+  #nav {
+    display: grid;
+    grid-template-columns: auto auto auto 1fr auto;
+  }
+  #engine {
+    grid-column: 4 / -1;
+    justify-self: end;
+  }
+  #address {
+    grid-column: 1 / -2;
+    width: 100%;
+  }
 }
 #transfer {
   margin-top: 5px;
@@ -601,12 +634,6 @@ body.wide aside {
 #quick button {
   padding: 7px 16px;
 }
-#engine {
-  font-size: 12px;
-  max-width: 122px;
-  padding-block: 6px;
-  padding-inline-start: 10px;
-}
 #searchHelp {
   color: #cbd9d7;
   font-size: 12px;
@@ -614,14 +641,6 @@ body.wide aside {
 }
 #searchHelp button {
   color: #9ce3ca;
-}
-@media (max-width: 950px) {
-  #nav {
-    flex-wrap: wrap;
-  }
-  #address {
-    min-width: 95px;
-  }
 }
 
 #terminal,

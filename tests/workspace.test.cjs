@@ -151,4 +151,34 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
         ) < 0.6
     )
   }
+
+  await page.evaluate(() => {
+    document.querySelector('#browserBar').hidden = false
+  })
+  for (const [width, paneWidth] of [
+    [1280, 640],
+    [1280, 300],
+    [320, 320],
+    [375, 375],
+  ]) {
+    await page.setViewportSize({ width, height: 800 })
+    const layout = await page.evaluate((paneWidth) => {
+      document.querySelector('aside').style.width = paneWidth + 'px'
+      const nav = document.querySelector('#nav')
+      const address = nav.querySelector('#address').getBoundingClientRect()
+      return {
+        overflow: nav.scrollWidth - nav.clientWidth,
+        addressWidth: address.width,
+        sameRow: address.top === nav.lastElementChild.getBoundingClientRect().top,
+        stacked: address.top > nav.querySelector('#engine').getBoundingClientRect().top,
+      }
+    }, paneWidth)
+    assert.equal(layout.overflow, 0)
+    assert.ok(layout.addressWidth >= 100, JSON.stringify(layout))
+    assert.ok(layout.sameRow)
+    assert.equal(layout.stacked, paneWidth <= 320)
+  }
+  await page.focus('#reload')
+  await page.keyboard.press('Tab')
+  assert.equal(await page.locator('#engine:focus-visible').count(), 1)
 })
