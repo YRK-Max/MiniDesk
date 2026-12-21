@@ -1,7 +1,7 @@
 import type { IPty } from 'node-pty'
 import type { TerminalSocket, Backend } from './terminal.cts'
 export type SessionRequest = { type: 'sessions'; op: unknown; id?: unknown; name?: unknown }
-type SessionReply = {
+export type SessionReply = {
   type: 'sessions'
   op?: 'create' | 'rename' | 'switch' | 'list'
   current?: string

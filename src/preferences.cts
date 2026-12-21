@@ -131,6 +131,7 @@ function preferences(
   }
   return { read, save, runtime }
 }
+export type Preferences = ReturnType<ReturnType<typeof preferences>['read']>
 const api = { preferences, checkFolders }
 export type API = typeof api
 module.exports = api

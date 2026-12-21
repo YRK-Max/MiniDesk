@@ -1,6 +1,5 @@
 import { decodeHeader, HEADER_BYTES, unpackFrame } from './frame-codec.mjs'
-/** @param {Blob} blob */
-async function decodeFrame(blob) {
+async function decodeFrame(blob: Blob) {
   try {
     return await createImageBitmap(blob)
   } catch {
@@ -16,8 +15,11 @@ async function decodeFrame(blob) {
   }
 }
 
-/** @param {HTMLCanvasElement} screenEl @param {ArrayBuffer} data @param {()=>boolean} active */
-export async function drawFrame(screenEl, data, active) {
+export async function drawFrame(
+  screenEl: HTMLCanvasElement,
+  data: ArrayBuffer,
+  active: () => boolean
+) {
   const parts = unpackFrame(data)
   const patches = []
   try {

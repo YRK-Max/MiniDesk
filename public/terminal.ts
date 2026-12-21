@@ -1,18 +1,25 @@
+import type { Timer } from './shared.js'
+import type { Workspace } from '../src/auth.cts'
+import type { PaneState } from '../src/tmux-scroll.cts'
+import type { SessionReply } from '../src/tmux-sessions.cts'
+declare const Terminal: typeof import('@xterm/xterm').Terminal
+declare const FitAddon: typeof import('@xterm/addon-fit')
+declare const UnicodeGraphemesAddon: typeof import('@xterm/addon-unicode-graphemes')
 import { bindHistory } from './history.js'
 import { $, socket, send } from './shared.js'
-let t,
-  fit,
-  conn,
-  retry,
-  notice,
+let t: import('@xterm/xterm').Terminal,
+  fit: import('@xterm/addon-fit').FitAddon,
+  conn: WebSocket | undefined,
+  retry: Timer | undefined,
+  notice: Timer | undefined,
   stopped = false
-function note(text) {
+function note(text: string) {
   $('note').textContent = text
   clearTimeout(notice)
   notice = setTimeout(() => ($('note').textContent = ''), 4500)
 }
 let activeSession = '',
-  sessions
+  sessions: ReturnType<typeof import('./sessions.js').bindSessions> | undefined
 const dimensions = () =>
   send(conn, { type: 'resize', cols: t.cols, rows: t.rows, resume: activeSession })
 async function showSessions() {
@@ -25,8 +32,8 @@ async function showSessions() {
     note('会话管理加载失败，请刷新页面')
   }
 }
-let device,
-  historyBar,
+let device: string,
+  historyBar: ReturnType<typeof bindHistory> | undefined,
   reconnecting = false,
   failures = 0
 function retryNow() {
@@ -67,8 +74,8 @@ function connect() {
   conn.onmessage = (e) => {
     if (typeof e.data === 'string') t.write(e.data)
     else {
-      const message = JSON.parse(new TextDecoder().decode(e.data))
-      if (message.type === 'sessions') {
+      const message: SessionReply | PaneState = JSON.parse(new TextDecoder().decode(e.data))
+      if ('type' in message) {
         if (message.items) {
           activeSession = message.items.find((i) => i.id === message.current)?.name || ''
           historyBar?.reset()
@@ -81,7 +88,7 @@ function connect() {
   conn.onclose = (e) => {
     clearTimeout(deadline)
     if (conn !== active) return
-    if ($('sessionPanel').open) $('sessionPanel').close()
+    if ($('sessionPanel', 'dialog').open) $('sessionPanel', 'dialog').close()
     historyBar?.reset()
     if (stopped) return
     status.className = ''
@@ -111,12 +118,12 @@ function connect() {
       .catch(() => {})
   }
 }
-export function updateDisplay(workspace) {
+export function updateDisplay(workspace: Workspace) {
   device = workspace.deviceName
   document.title = 'MiniDesk · ' + device
   $('tmuxKeys').hidden = workspace.terminalName !== 'tmux'
-  $('files').hidden = !workspace.files
-  $('chrome').hidden = !workspace.browser
+  $('files', 'button').hidden = !workspace.files
+  $('chrome', 'button').hidden = !workspace.browser
   const status = $('status')
   if (!workspace.terminal) status.className = 'good'
   if (status.classList.contains('good')) status.textContent = device
@@ -127,13 +134,13 @@ export function updateDisplay(workspace) {
     dimensions()
   }
 }
-export function start(workspace) {
+export function start(workspace: Workspace) {
   updateDisplay(workspace)
-  $('login').hidden = true
-  for (const el of document.querySelectorAll('header,main,footer')) el.hidden = false
+  $('login', 'form').hidden = true
+  for (const el of document.querySelectorAll<HTMLElement>('header,main,footer')) el.hidden = false
   if (!workspace.terminal) {
     document.body.classList.add('browserOnly')
-    $('chrome').click()
+    $('chrome', 'button').click()
     return
   }
   if (workspace.miSans) {
@@ -177,7 +184,7 @@ export function start(workspace) {
   t.open(host)
   if (workspace.terminalName === 'tmux')
     historyBar = bindHistory(t, host, (data) => send(conn, { type: 'scroll', ...data }))
-  $('manageSessions').onclick = showSessions
+  $('manageSessions', 'button').onclick = showSessions
   window.addEventListener('online', resume)
   document.addEventListener('visibilitychange', resume)
   bindPaneLines(host)
@@ -286,14 +293,14 @@ export function stop() {
 // xterm also replaces individual rows on selection and focus changes.
 // Some tmux versions use the same color for the pane border and nearby text.
 // xterm then combines both into a single span. Preserve the original text for selection.
-function bindPaneLines(host) {
+function bindPaneLines(host: HTMLElement) {
   const rows = host.querySelector('.xterm-rows')
   if (!rows) return
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       for (const cell of record.addedNodes) {
         if (
-          cell.nodeName !== 'SPAN' ||
+          !(cell instanceof HTMLSpanElement) ||
           cell.childElementCount ||
           cell.classList.contains('paneLine')
         )

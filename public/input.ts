@@ -1,3 +1,11 @@
+import type { Controls } from './browser.js'
+type PointerData = {
+  clientX: number
+  clientY: number
+  detail?: number
+  deltaX?: number
+  deltaY?: number
+}
 import { $, send } from './shared.js'
 export function bindInput({
   screenEl,
@@ -11,11 +19,20 @@ export function bindInput({
   getView,
   getTab,
   isOpen,
+}: Controls & {
+  screenEl: HTMLCanvasElement
+  stage: HTMLElement
+  addr: HTMLInputElement
+  ime: HTMLTextAreaElement
+  menu: HTMLElement
+  focusWeb: () => void
+  getTab: () => number | null | undefined
+  isOpen: () => boolean
 }) {
   let pressing = false,
     composing = false,
     link = ''
-  function pointer(e, type) {
+  function pointer(e: PointerData, type: string) {
     const r = screenEl.getBoundingClientRect()
     send(getView(), {
       type,
@@ -26,12 +43,26 @@ export function bindInput({
       count: e.detail,
     })
   }
-  let wheelBatch
+  let wheelBatch:
+    | (PointerData & {
+        view: WebSocket | null
+        tab: number | null | undefined
+        deltaX: number
+        deltaY: number
+      })
+    | null = null
   screenEl.onwheel = (e) => {
     e.preventDefault()
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? screenEl.clientHeight : 1
     if (!wheelBatch) {
-      const batch = (wheelBatch = { view: getView(), tab: getTab(), deltaX: 0, deltaY: 0 })
+      const batch = (wheelBatch = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        view: getView(),
+        tab: getTab(),
+        deltaX: 0,
+        deltaY: 0,
+      })
       requestAnimationFrame(() => {
         wheelBatch = null
         if (getView() === batch.view && getTab() === batch.tab && !screenEl.hidden)
@@ -77,29 +108,29 @@ export function bindInput({
     e.preventDefault()
     pointer(e, 'menu')
     const rect = stage.getBoundingClientRect()
-    $('openLink').hidden = true
+    $('openLink', 'button').hidden = true
     menu.hidden = false
     menu.style.left = Math.max(0, Math.min(rect.width - 160, e.clientX - rect.left)) + 'px'
     menu.style.top = Math.max(0, Math.min(rect.height - 165, e.clientY - rect.top)) + 'px'
   }
   document.addEventListener('pointerdown', (e) => {
-    if (!menu.contains(e.target)) menu.hidden = true
+    if (!(e.target instanceof Node) || !menu.contains(e.target)) menu.hidden = true
   })
-  $('openLink').onclick = () => {
+  $('openLink', 'button').onclick = () => {
     menu.hidden = true
     chromeSend('newTab', { value: link })
   }
-  $('copyText').onclick = () => {
+  $('copyText', 'button').onclick = () => {
     menu.hidden = true
     chromeSend('copy')
     focusWeb()
   }
-  $('selectText').onclick = () => {
+  $('selectText', 'button').onclick = () => {
     menu.hidden = true
     chromeSend('press', { key: 'Meta+a' })
     focusWeb()
   }
-  $('pasteText').onclick = async () => {
+  $('pasteText', 'button').onclick = async () => {
     menu.hidden = true
     focusWeb()
     try {
@@ -108,23 +139,24 @@ export function bindInput({
       toast('请按 Ctrl+V 粘贴')
     }
   }
-  function insert(text) {
+  function insert(text: string) {
     if (text.length > 24000) return toast('单次输入最多 24000 个字符')
     if (text) chromeSend('inputText', { text })
   }
   ime.onpaste = (e) => {
     e.preventDefault()
-    insert(e.clipboardData.getData('text/plain'))
+    insert(e.clipboardData?.getData('text/plain') ?? '')
   }
-  ime.oncompositionstart = () => {
+  ime.addEventListener('compositionstart', () => {
     composing = true
-  }
-  ime.oncompositionend = (e) => {
+  })
+  ime.addEventListener('compositionend', (e) => {
     composing = false
     insert(e.data)
     ime.value = ''
-  }
+  })
   ime.oninput = (e) => {
+    if (!(e instanceof InputEvent)) return
     if (composing || e.isComposing) return
     if (!/composition/i.test(e.inputType)) insert(ime.value)
     ime.value = ''
@@ -161,9 +193,9 @@ export function bindInput({
       pressing = composing = false
       link = ''
     },
-    setLink(href) {
+    setLink(href: string) {
       link = href
-      $('openLink').hidden = !link
+      $('openLink', 'button').hidden = !link
     },
   }
 }

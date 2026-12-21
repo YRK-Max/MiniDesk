@@ -1,3 +1,4 @@
+const { log }: import('../log.cts').API = require('../log.cts')
 export type Entry = Awaited<ReturnType<typeof inspect>>
 export type Root = import('../config.cts').Config['files']['roots'][number]
 function fileError(error: unknown) {
@@ -91,18 +92,17 @@ async function openChecked(item: Entry) {
 // Check access from the service account without listing file names.
 async function checkRoots(roots: Root[]) {
   let available = 0
-  for (const { path: root, name } of roots) {
+  for (const { path: root } of roots) {
     try {
       await inspect(root, [])
       const dir = await fs.opendir(root)
       await dir.close()
       available++
     } catch (e) {
-      const { code, status } = fileError(e)
-      console.error('MiniDesk file root unavailable', name, code || status)
+      log.failure('files.root_unavailable', e)
     }
   }
-  console.error('MiniDesk file roots ready', available, '/', roots.length)
+  log.roots(available, roots.length)
 }
 const api = { allowed, inspect, openChecked, reject, checkRoots, fileError }
 export type API = typeof api

@@ -1,13 +1,11 @@
+import type { RuntimeReport as Report } from '../src/metrics.cts'
 import { bindTrend } from './trend.js'
-/** @typedef {import('../src/metrics.cts').RuntimeReport} Report */
-/** @param {string} id */
-function element(id) {
+function element(id: string) {
   const node = document.getElementById(id)
   if (!node) throw Error('Missing element ' + id)
   return node
 }
-/** @param {HTMLElement} parent @param {[string,string][]} rows */
-function update(parent, rows) {
+function update(parent: HTMLElement, rows: [string, string][]) {
   rows.forEach(([label, value], index) => {
     let cell = parent.children[index]
     if (!cell) {
@@ -21,12 +19,10 @@ function update(parent, rows) {
     if (target.textContent !== value) target.textContent = value
   })
 }
-/** @param {number|null} value @param {string} unit */
-function format(value, unit) {
+function format(value: number | null, unit: string) {
   return value === null ? '—' : value + unit
 }
-/** @param {Report} s @param {number} latency */
-function render(s, latency) {
+function render(s: Report, latency: number) {
   const minutes = Math.floor(s.uptime / 60)
   const duration =
     minutes >= 60
@@ -74,15 +70,12 @@ function render(s, latency) {
     s.errors.channel +
     ' 次。'
 }
-/** @param {()=>void} expired */
-export function bindRuntime(expired) {
+export function bindRuntime(expired: () => void) {
   const panel = element('runtime'),
     settings = element('settings'),
     status = element('sampleStatus')
-  /** @type {ReturnType<typeof setTimeout>|undefined} */
-  let timer
-  /** @type {AbortController|undefined} */
-  let current
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let current: AbortController | undefined
   const trend = bindTrend(refresh)
   function pause() {
     clearTimeout(timer)
@@ -108,7 +101,7 @@ export function bindRuntime(expired) {
         return
       }
       if (!response.ok) throw Error()
-      const report = await response.json()
+      const report: Report = await response.json()
       if (current !== controller || !visible()) return
       trend.update(report.trend)
       render(report, Math.round(performance.now() - start))

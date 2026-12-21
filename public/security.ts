@@ -1,10 +1,17 @@
+import type { SessionState } from '../src/auth.cts'
 import { validPassword, passwordHint } from './password-policy.mjs'
 import { bindPreferences } from './preferences.js'
 import { $, post } from './shared.js'
-function time(value) {
+function time(value: number) {
   return new Date(value).toLocaleString('zh-CN', { hour12: false })
 }
-function row(container, title, detail, label, action) {
+function row(
+  container: HTMLElement,
+  title: string,
+  detail: string,
+  label = '',
+  action?: (() => void) | null
+) {
   const div = document.createElement('div'),
     caption = document.createElement('div'),
     name = document.createElement('strong'),
@@ -22,22 +29,22 @@ function row(container, title, detail, label, action) {
   }
   container.append(div)
 }
-function source(s) {
+function source(s: string) {
   return s === 'unknown' ? '来源未核实' : s
 }
-export function failure(r) {
+export function failure(r: Response) {
   if (r.status === 429)
     return '尝试过于频繁，请在 ' + (Number(r.headers.get('Retry-After')) || 1) + ' 秒后重试。'
   if (r.status === 403) return '用户名或密码错误。'
   if (r.status === 400) return '请检查输入内容。'
   return '服务暂时不可用，请稍后重试。'
 }
-export function bindSecurity(expired, applySettings) {
-  const settings = $('settings'),
-    confirm = $('confirmAction'),
-    form = $('verifyAction')
+export function bindSecurity(expired: () => void, applySettings: (state: SessionState) => void) {
+  const settings = $('settings', 'dialog'),
+    confirm = $('confirmAction', 'dialog'),
+    form = $('verifyAction', 'form')
   const tabs = bindPreferences(request, expired)
-  let pending
+  let pending: { action: string; data: Record<string, unknown> } | null = null
   async function refresh() {
     $('securityError').textContent = ''
     try {
@@ -58,7 +65,7 @@ export function bindSecurity(expired, applySettings) {
         sessionHours +
         ' 小时'
       $('devices').replaceChildren()
-      $('revokeOthers').disabled = devices.length < 2
+      $('revokeOthers', 'button').disabled = devices.length < 2
       for (const d of devices) {
         row(
           $('devices'),
@@ -86,29 +93,35 @@ export function bindSecurity(expired, applySettings) {
       $('securityError').textContent = '无法读取安全设置，请重试。'
     }
   }
-  function request(action, data, title, detail) {
+  function request(action: string, data: Record<string, unknown>, title: string, detail: string) {
     pending = { action, data }
     form.reset()
     $('actionTitle').textContent = title
     $('actionInfo').textContent = detail
     $('actionError').textContent = ''
     $('passwordFields').hidden = action !== 'password'
-    $('newPassword').disabled = $('confirmPassword').disabled = action !== 'password'
-    $('newPassword').required = $('confirmPassword').required = action === 'password'
+    $('newPassword', 'input').disabled = $('confirmPassword', 'input').disabled =
+      action !== 'password'
+    $('newPassword', 'input').required = $('confirmPassword', 'input').required =
+      action === 'password'
     confirm.showModal()
-    $('currentPassword').focus()
+    $('currentPassword', 'input').focus()
   }
   form.onsubmit = async (e) => {
     e.preventDefault()
+    if (!pending) return
     const { action, data } = pending,
-      button = form.querySelector('.primary')
-    const next = $('newPassword').value
+      button = form.querySelector<HTMLButtonElement>('.primary')!
+    const next = $('newPassword', 'input').value
     if (action === 'password') {
       if (!validPassword(next)) {
         $('actionError').textContent = passwordHint
         return
       }
-      if (next !== $('confirmPassword').value || next === $('currentPassword').value) {
+      if (
+        next !== $('confirmPassword', 'input').value ||
+        next === $('currentPassword', 'input').value
+      ) {
         $('actionError').textContent = '两次新密码需一致，且不能与旧密码相同。'
         return
       }
@@ -117,7 +130,7 @@ export function bindSecurity(expired, applySettings) {
     try {
       const r = await post(
         action,
-        JSON.stringify({ ...data, password: $('currentPassword').value, next })
+        JSON.stringify({ ...data, password: $('currentPassword', 'input').value, next })
       )
       if (r.status === 401) return expired()
       if (!r.ok) {
@@ -136,29 +149,29 @@ export function bindSecurity(expired, applySettings) {
       $('actionError').textContent = '请求失败，请检查连接。'
     } finally {
       button.disabled = false
-      $('currentPassword').value = ''
+      $('currentPassword', 'input').value = ''
     }
   }
   confirm.onclose = () => {
     form.reset()
     pending = null
   }
-  $('security').onclick = () => {
+  $('security', 'button').onclick = () => {
     tabs('accountSettings')
     settings.showModal()
     refresh()
   }
-  $('manageFolders').onclick = async () => {
-    $('filePanel').close()
+  $('manageFolders', 'button').onclick = async () => {
+    $('filePanel', 'dialog').close()
     settings.showModal()
     await tabs('options')
     if (settings.open) $('folderSettings').scrollIntoView({ block: 'start' })
   }
-  $('dismiss').onclick = () => settings.close()
-  $('cancelAction').onclick = () => confirm.close()
-  $('refreshSecurity').onclick = refresh
-  $('revokeOthers').onclick = () =>
+  $('dismiss', 'button').onclick = () => settings.close()
+  $('cancelAction', 'button').onclick = () => confirm.close()
+  $('refreshSecurity', 'button').onclick = refresh
+  $('revokeOthers', 'button').onclick = () =>
     request('revoke', { id: 'others' }, '注销其他设备', '当前登录将保留。')
-  $('changePassword').onclick = () =>
+  $('changePassword', 'button').onclick = () =>
     request('password', {}, '修改密码', passwordHint + '修改后所有设备均需重新登录。')
 }

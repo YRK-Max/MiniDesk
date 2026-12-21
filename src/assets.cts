@@ -3,8 +3,14 @@ const path: typeof import('node:path') = require('node:path')
 const { root }: import('./config.cts').API = require('./config.cts')
 // Only browser assets are public. Never serve the project directory.
 const files = new Map<string, string>()
+const scripts = new Map<string, string>()
+const { stripTypeScriptTypes }: typeof import('node:module') = require('node:module')
 for (const file of fs.readdirSync(path.join(root, 'public'))) {
-  if (/^[\w-]+\.(js|css)$/.test(file)) files.set('/desk/' + file, 'public/' + file)
+  if (/^[\w-]+\.css$/.test(file)) files.set('/desk/' + file, 'public/' + file)
+  if (/^[\w-]+\.ts$/.test(file)) {
+    const source = fs.readFileSync(path.join(root, 'public', file), 'utf8')
+    scripts.set('/desk/' + file.slice(0, -3) + '.js', stripTypeScriptTypes(source))
+  }
 }
 for (const file of fs.readdirSync(path.join(root, 'public', 'fonts'))) {
   if (
@@ -21,7 +27,7 @@ for (const part of fs.readdirSync(path.join(root, noto, 'files'))) {
     files.set('/desk/noto/files/' + part, noto + '/files/' + part)
 }
 files.set('/desk/frame-codec.mjs', 'public/frame-codec.mjs')
-files.set('/desk/password-policy.mjs', 'src/security/password-policy.mjs')
+files.set('/desk/password-policy.mjs', 'public/password-policy.mjs')
 files.set('/desk/', 'public/index.html')
 files.set('/desk/xterm.js', 'node_modules/@xterm/xterm/lib/xterm.js')
 files.set(
@@ -41,6 +47,12 @@ const contentTypes: Record<string, string> = {
   '': 'text/plain',
 }
 function serve(url: string, res: import('node:http').ServerResponse) {
+  const script = scripts.get(url)
+  if (script !== undefined) {
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+    res.end(script)
+    return true
+  }
   const file = files.get(url)
   if (!file) return false
   if (file.endsWith('.png')) {

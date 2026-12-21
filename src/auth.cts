@@ -1,5 +1,12 @@
+import type { RemoteStatus } from './remote/index.cts'
+export type RemoteSummary = Pick<RemoteStatus, 'phase' | 'check' | 'checking'> & {
+  readOnly: true
+  enabled: true
+  localPort: string
+  config: Pick<import('./remote/config.cts').RemoteConfig, 'mode' | 'origin'>
+}
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Mode, ConnectionReport } from './connection.cts'
+import type { ConnectionReport } from './connection.cts'
 import type { Metrics } from './metrics.cts'
 const { isIP }: typeof import('node:net') = require('node:net')
 import type { Edge } from './remote/edge.cts'
@@ -19,6 +26,12 @@ export type Session = Client & {
   }
 }
 type Settings = import('./config.cts').Config
+export type Workspace = AuthOptions['workspace'] & {
+  settings: boolean
+  remoteControl: boolean
+  remoteView: boolean
+}
+export type SessionState = { workspace: Workspace; remaining: number; idleMs: number }
 type Payload = Record<string, unknown>
 export type AuthOptions = {
   secure: boolean
@@ -48,7 +61,7 @@ export type AuthOptions = {
   remote?: null | {
     change(data: Payload): Promise<string | void>
     test(): void
-    status(): { config?: { mode: Mode }; phase: string; check: unknown; checking: boolean }
+    status(): RemoteStatus
   }
   onRevoke?: (session: Session) => void
 }
@@ -130,7 +143,7 @@ function createAuth({
     const s = pair ? sessions.get(pair.slice(name.length + 1)) : undefined
     return valid(s) && s.edge === req.edge ? s : null
   }
-  function remaining(s: Session) {
+  function remaining(s: Session): SessionState {
     return {
       workspace: {
         ...workspace,
@@ -277,7 +290,7 @@ function createAuth({
         checking,
         config: { mode: config.mode, origin: s.edge.origin },
         localPort,
-      })
+      } satisfies RemoteSummary)
     }
     if (remote && !s.edge) {
       if (action === 'remote-change') return protectedAction(req, res, s, client, action)

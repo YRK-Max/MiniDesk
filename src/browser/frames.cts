@@ -1,3 +1,4 @@
+const { log }: import('../log.cts').API = require('../log.cts')
 const { previewMetrics }: import('../connection.cts').API = require('../connection.cts')
 import type { Metrics } from '../metrics.cts'
 import type { Job, Result } from './encoder.cts'
@@ -49,6 +50,7 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
   function fail() {
     if (stopped) return
     metrics.failure('encoding')
+    log.failure('browser.encoding_failed')
     finish()
     socket.close(1011)
   }
@@ -120,6 +122,7 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
       preview.sent(packet.length)
       const timer = setTimeout(() => {
         metrics.failure('timeout')
+        log.failure('browser.ack_timeout')
         finish()
         socket.close(4002)
       }, 15000)
@@ -141,6 +144,7 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
     setQuality: quality.set,
     startupFailed() {
       metrics.failure('channel')
+      log.failure('browser.start_failed')
     },
     reset() {
       epoch++

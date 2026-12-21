@@ -25,7 +25,7 @@ async function children(parent: Entry, budget: { left: number; cancelled?: Cance
 async function list(parent: Entry, cancelled?: Cancelled) {
   const entries = await children(parent, { left: 10000, cancelled })
   return entries.map(({ parts, dir, size, mtime }) => ({
-    name: parts.at(-1),
+    name: parts[parts.length - 1],
     dir,
     size: dir ? 0 : size,
     mtime,
@@ -52,6 +52,7 @@ async function prepare(parent: Entry, names: unknown, cancelled?: Cancelled) {
   const name = names.length === 1 ? names[0] + (zip ? '.zip' : '') : 'MiniDesk.zip'
   return { items, zip, name }
 }
+export type ListedFile = Awaited<ReturnType<typeof list>>[number]
 const api = { list, prepare }
 export type API = typeof api
 module.exports = api

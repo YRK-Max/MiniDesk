@@ -1,3 +1,4 @@
+const { log }: import('../log.cts').API = require('../log.cts')
 import type { RemoteConfig } from './config.cts'
 export type Profile = { id: string; name: string; config: RemoteConfig; secret?: string }
 type State = { version: 2; profiles: Profile[]; active: Profile | null }
@@ -110,7 +111,7 @@ function profiles(dir: string, port: number) {
       if (item.secret !== 'legacy') fs.rmdirSync(folder)
     } catch (e) {
       if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT'))
-        console.error('请检查已停用隧道的本机凭据文件。')
+        log.failure('remote.cleanup_failed', e)
     }
   }
   // The active snapshot changes only after verification. Saving an edit cannot replace it.

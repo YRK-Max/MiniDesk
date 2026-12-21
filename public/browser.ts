@@ -1,14 +1,23 @@
+import type { Timer } from './shared.js'
+import type { BrowserEvent } from '../src/browser/messages.cts'
 import { $, q, socket, send } from './shared.js'
 import { focus } from './terminal.js'
 import { bindInput } from './input.js'
 import { bindNavigation } from './navigation.js'
 import { bindTransfers } from './transfers.js'
 import { drawFrame } from './screen.js'
-let view, toastTimer, resizeTimer
-const qualityPicker = $('qualityMode')
+export type Controls = {
+  chromeSend: typeof chromeSend
+  toast: typeof toast
+  getView: () => WebSocket | null
+}
+let view: WebSocket | null = null,
+  toastTimer: Timer | undefined,
+  resizeTimer: Timer | undefined
+const qualityPicker = $('qualityMode', 'select')
 try {
   const saved = localStorage.getItem('minidesk.quality')
-  if (['auto', 'clear', 'smooth', 'save'].includes(saved)) qualityPicker.value = saved
+  if (saved && ['auto', 'clear', 'smooth', 'save'].includes(saved)) qualityPicker.value = saved
 } catch {}
 qualityPicker.onchange = () => {
   try {
@@ -16,7 +25,7 @@ qualityPicker.onchange = () => {
   } catch {}
   chromeSend('quality', { mode: qualityPicker.value })
 }
-const screenEl = $('screen'),
+const screenEl = $('screen', 'canvas'),
   pane = q('aside'),
   divider = $('divider'),
   stage = $('stage')
@@ -59,7 +68,7 @@ function openView() {
         loaded = true
         send(v, { type: 'ack', id })
       } catch (err) {
-        failure = '画面解码失败（' + err.name + '）'
+        failure = '画面解码失败（' + (err instanceof Error ? err.name : 'Error') + '）'
         v.close()
       }
     })
@@ -67,12 +76,12 @@ function openView() {
   v.onclose = (e) => {
     if (view !== v) return
     if (e.code === 4004 && webMode) {
-      $('chrome').hidden = true
+      $('chrome', 'button').hidden = true
       panel()
       return
     }
     resetChrome()
-    $('castStatus').textContent = '重连'
+    $('castStatus', 'button').textContent = '重连'
     const phase = !opened ? '预览连接未建立' : loaded ? '画面传输中断' : '未收到首帧'
     const why =
       failure ||
@@ -96,14 +105,14 @@ function panel() {
   resetChrome()
   webMode = !webMode
   pane.hidden = divider.hidden = !webMode
-  $('chrome').classList.toggle('on', webMode)
+  $('chrome', 'button').classList.toggle('on', webMode)
   $('browserBar').hidden = !webMode
   screenEl.classList.add('web')
   if (webMode) openView()
   else focus()
 }
-$('chrome').onclick = $('hideChrome').onclick = panel
-$('castStatus').onclick = () => {
+$('chrome', 'button').onclick = $('hideChrome', 'button').onclick = panel
+$('castStatus', 'button').onclick = () => {
   resetChrome()
   openView()
 }
@@ -113,8 +122,8 @@ divider.onpointerdown = (e) => {
     (pane.style.width = Math.max(300, Math.min(innerWidth - 350, innerWidth - e.clientX)) + 'px')
 }
 divider.onlostpointercapture = () => (divider.onpointermove = null)
-const addr = $('address'),
-  ime = $('ime'),
+const addr = $('address', 'input'),
+  ime = $('ime', 'textarea'),
   menu = $('menu')
 
 const getView = () => view
@@ -125,7 +134,7 @@ const nav = bindNavigation({
   focusWeb,
   dimensionsChrome,
   getView,
-  reconnect: () => $('castStatus').click(),
+  reconnect: () => $('castStatus', 'button').click(),
 })
 const input = bindInput({
   screenEl,
@@ -141,19 +150,19 @@ const input = bindInput({
   isOpen: () => webMode,
 })
 const transfers = bindTransfers({ chromeSend, toast, getView })
-function chromeSend(type, data = {}) {
+function chromeSend(type: string, data: object = {}) {
   if (webMode) send(view, { type, ...data })
 }
-function toast(text) {
+function toast(text: string) {
   clearTimeout(toastTimer)
   $('toast').textContent = text
   $('toast').hidden = false
   toastTimer = setTimeout(() => ($('toast').hidden = true), 4000)
 }
 function resetChrome() {
-  $('castStatus').textContent = '连接中'
+  $('castStatus', 'button').textContent = '连接中'
   document.body.classList.remove('wide')
-  $('full').textContent = '全屏'
+  $('full', 'button').textContent = '全屏'
   for (const name of ['transfer', 'searchHelp', 'toast', 'menu', 'ime', 'welcome'])
     $(name).hidden = true
   ime.value = addr.value = ''
@@ -172,8 +181,8 @@ new ResizeObserver(() => {
   if (webMode && !screenEl.hidden)
     resizeTimer = setTimeout(() => chromeSend('resize', dimensionsChrome()), 160)
 }).observe(stage)
-$('full').onclick = () => {
-  $('full').textContent = document.body.classList.toggle('wide') ? '分屏' : '全屏'
+$('full', 'button').onclick = () => {
+  $('full', 'button').textContent = document.body.classList.toggle('wide') ? '分屏' : '全屏'
 }
 function focusWeb() {
   if (!screenEl.hidden) {
@@ -181,13 +190,13 @@ function focusWeb() {
     ime.focus({ preventScroll: true })
   }
 }
-function chromeMessage(m) {
+function chromeMessage(m: BrowserEvent) {
   switch (m.type) {
     case 'services':
       nav.services(m.list)
       break
     case 'tabs':
-      $('castStatus').textContent = '已连接'
+      $('castStatus', 'button').textContent = '已连接'
       nav.tabs(m)
       break
     case 'notice':
@@ -205,7 +214,7 @@ function chromeMessage(m) {
     case 'dialog': {
       const msg = '来自远程网页的消息\n' + m.text
       let ok = true,
-        value = ''
+        value: string | null = ''
       if (m.kind === 'alert') alert(msg)
       else if (m.kind === 'prompt') {
         value = prompt(msg, m.value)

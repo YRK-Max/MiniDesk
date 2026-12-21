@@ -1,25 +1,26 @@
 import { $ } from './shared.js'
 export function folderEditor() {
   const rows = $('folderRows'),
-    add = $('addFolder'),
-    toggle = $('allowFiles')
-  let remote, locked, initial
+    add = $('addFolder', 'button'),
+    toggle = $('allowFiles', 'input')
+  let remote: boolean, locked: boolean, initial: string
   function refresh() {
     add.disabled = rows.childElementCount >= 32
     toggle.disabled = locked || !rows.childElementCount
     if (!rows.childElementCount) toggle.checked = false
   }
-  function append({ name = '', path = '' }, index) {
-    const row = $('folderTemplate').content.firstElementChild.cloneNode(true)
+  function append({ name = '', path = '' }: { name?: string; path?: string }, index?: number) {
+    const row = $('folderTemplate', 'template').content.firstElementChild?.cloneNode(true)
+    if (!(row instanceof HTMLElement)) throw Error('Missing folder row')
     const [label, dir] = row.querySelectorAll('input')
     label.value = name
     dir.value = path
     if (remote) {
-      row.dataset.index = index
+      row.dataset.index = String(index)
       label.readOnly = true
       dir.remove()
     }
-    row.querySelector('button').onclick = () => {
+    row.querySelector('button')!.onclick = () => {
       row.remove()
       refresh()
     }
@@ -34,7 +35,7 @@ export function folderEditor() {
   }
   function read() {
     const list = [...rows.children]
-    if (remote) return { keepRoots: list.map((row) => Number(row.dataset.index)) }
+    if (remote) return { keepRoots: list.map((row) => Number(row.getAttribute('data-index'))) }
     return {
       roots: list.map((row) => {
         const [name, path] = row.querySelectorAll('input')
@@ -43,12 +44,12 @@ export function folderEditor() {
     }
   }
   return {
-    load(data) {
+    load(data: import('../src/preferences.cts').Preferences) {
       remote = data.remote
       locked = remote && !data.config.files
       add.hidden = remote
       rows.replaceChildren()
-      const dirs = remote ? data.folders.map((name) => ({ name })) : data.roots
+      const dirs = remote ? data.folders.map((name) => ({ name })) : (data.roots ?? [])
       dirs.forEach(append)
       refresh()
       initial = JSON.stringify(read())

@@ -1,26 +1,21 @@
+import type { ConnectionReport as Report } from '../src/connection.cts'
 import { $ } from './shared.js'
-/** @typedef {import('../src/connection.cts').ConnectionReport} Report */
-/** @type {Record<Report['mode'],string>} */
-const modes = {
+const modes: Record<Report['mode'], string> = {
   local: '本机直连',
   ssh: 'ECS / SSH',
   frp: 'FRP',
   proxy: '反向代理',
   cloudflare: 'Cloudflare Tunnel',
 }
-/** @param {(ms:number)=>void} latency @param {()=>void} expired */
-export function bindDiagnostics(latency, expired) {
-  const dialog = $('diagnosis'),
+export function bindDiagnostics(latency: (ms: number) => void, expired: () => void) {
+  const dialog = $('diagnosis', 'dialog'),
     rows = $('networkRows'),
     status = $('networkHealth')
   if (!(dialog instanceof HTMLDialogElement)) throw Error('Missing diagnosis dialog')
   const panel = dialog
-  /** @type {ReturnType<typeof setTimeout>|undefined} */
-  let timer
-  /** @type {AbortController|null} */
-  let request = null
-  /** @param {string} key @param {string} value */
-  const show = (key, value) => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let request: AbortController | null = null
+  const show = (key: string, value: string) => {
     const term = document.createElement('dt'),
       data = document.createElement('dd')
     term.textContent = key
@@ -50,8 +45,7 @@ export function bindDiagnostics(latency, expired) {
         return
       }
       if (!r.ok) throw Error()
-      /** @type {Report} */
-      const s = await r.json()
+      const s: Report = await r.json()
       if (request !== controller) return
       const ms = Math.round(performance.now() - start)
       latency(ms)
@@ -77,8 +71,8 @@ export function bindDiagnostics(latency, expired) {
       if (request === controller && panel.open) timer = setTimeout(refresh, 3000)
     }
   }
-  $('qualityMode').addEventListener('change', () => setTimeout(refresh, 150))
-  $('closeDiagnosis').onclick = () => panel.close()
+  $('qualityMode', 'select').addEventListener('change', () => setTimeout(refresh, 150))
+  $('closeDiagnosis', 'button').onclick = () => panel.close()
   panel.onclose = pause
   document.addEventListener('visibilitychange', refresh)
   return () => {

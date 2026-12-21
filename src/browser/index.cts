@@ -1,3 +1,4 @@
+import type { Payloads, BrowserEvent } from './messages.cts'
 import type { BrowserContext, Page, Dialog, FileChooser, Download } from 'playwright-core'
 import type { FrameStream } from './frames.cts'
 import type { Channel as BrowserSocket, Message } from '../channel.cts'
@@ -214,7 +215,7 @@ function createBrowser(profile: string, options: Options) {
       pendingDialog: Dialog | null = null
 
     const alive = () => owner === client && socket.readyState === 1
-    function send(type: string, data: object = {}) {
+    function send<T extends keyof Payloads>(type: T, data: Payloads[T]) {
       if (alive()) socket.send(JSON.stringify({ type, ...data }))
     }
     function warn(text: string) {
@@ -235,7 +236,7 @@ function createBrowser(profile: string, options: Options) {
           type: 'tabs',
           active: current ? tabs.get(current) : undefined,
           list,
-        })
+        } satisfies BrowserEvent<'tabs'>)
         if (state !== meta && alive()) {
           meta = state
           socket.send(state)

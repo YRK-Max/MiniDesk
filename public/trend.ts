@@ -1,8 +1,7 @@
-/** @typedef {import('../src/metrics.cts').RuntimeReport['trend']} Points */
+type Points = import('../src/metrics.cts').RuntimeReport['trend']
 const units = { cpu: '%', memory: ' MiB', loop: '%', fps: ' fps', kbps: ' kbps', ackMs: ' ms' }
 
-/** @param {()=>void} refresh */
-export function bindTrend(refresh) {
+export function bindTrend(refresh: () => void) {
   const plot = document.querySelector('#trendPlot'),
     metric = document.querySelector('#trendMetric')
   const short = document.getElementById('shortTrend'),
@@ -22,11 +21,9 @@ export function bindTrend(refresh) {
     selector = metric,
     caption = label,
     start = from
-  /** @type {Points} */
-  let points = []
+  let points: Points = []
   let wide = false
-  /** @type {number|null} */
-  let hover = null
+  let hover: number | null = null
   function draw() {
     const ctx = canvas.getContext('2d')
     const w = canvas.clientWidth,
@@ -36,7 +33,7 @@ export function bindTrend(refresh) {
     canvas.width = Math.round(w * ratio)
     canvas.height = Math.round(h * ratio)
     ctx.scale(ratio, ratio)
-    const key = /** @type {keyof typeof units} */ (selector.value)
+    const key = selector.value as keyof typeof units
     const unit = units[key]
     const span = Math.max(1000, points[0]?.age ?? 0)
     const values = points.map((p) => p[key]).filter((v) => v !== null)
@@ -114,8 +111,7 @@ export function bindTrend(refresh) {
   new ResizeObserver(draw).observe(canvas)
   return {
     path: () => (wide ? 'runtime/5m' : 'runtime'),
-    /** @param {Points} data */
-    update(data) {
+    update(data: Points) {
       points = data
       draw()
     },

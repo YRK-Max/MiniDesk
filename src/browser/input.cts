@@ -5,7 +5,7 @@ type Options = {
   frames: Pick<FrameStream, 'motion'>
   capture: Pick<ReturnType<Capture['createCapture']>, 'wheel'>
   warn: (message: string) => void
-  send: (type: 'link' | 'copy', payload: { href: string } | { text: string }) => void
+  send: import('./messages.cts').Sender<'link' | 'copy'>
 }
 type InputMessage = {
   type: string

@@ -1,6 +1,17 @@
 import type { IPty } from 'node-pty'
 import type { TerminalSocket, Backend } from './terminal.cts'
-type Scroll = { type: 'scroll'; pane?: unknown; fraction?: unknown }
+export type PaneState = {
+  pane: string
+  history: number
+  offset: number
+  rows: number
+  mode: string
+  alternate: boolean
+  app: boolean
+  x: number
+  y: number
+}
+export type Scroll = { type: 'scroll'; pane?: unknown; fraction?: unknown }
 const { promisify }: typeof import('node:util') = require('node:util')
 const { execFile }: typeof import('node:child_process') = require('node:child_process')
 const run = promisify(execFile)
@@ -27,7 +38,7 @@ function tmuxScroll(ws: TerminalSocket, pty: Pick<IPty, 'pid'>, { executable, so
     closed = false
   const invoke = async (...args: string[]) =>
     (await run(executable, ['-L', socket, ...args], { timeout: 1600, maxBuffer: 65536 })).stdout
-  async function inspect() {
+  async function inspect(): Promise<PaneState | undefined> {
     const list = await invoke('list-clients', '-F', format)
     const row = list.split('\n').find((line) => line.startsWith(pty.pid + ':'))
     if (!row) return
@@ -45,7 +56,7 @@ function tmuxScroll(ws: TerminalSocket, pty: Pick<IPty, 'pid'>, { executable, so
       y: Number(top) + Number(height) / 2,
     }
   }
-  async function seek(state: NonNullable<Awaited<ReturnType<typeof inspect>>>, fraction: number) {
+  async function seek(state: PaneState, fraction: number) {
     const { pane, mode, history, offset } = state
     if (!history || (mode && mode !== 'copy-mode')) return
     const target = Math.round((1 - fraction) * history)

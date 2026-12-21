@@ -2,7 +2,7 @@ import type { Page, Download, FileChooser } from 'playwright-core'
 type Options = {
   socket: { bufferedAmount: number }
   alive: () => boolean
-  send: (type: string, data: Record<string, unknown>) => void
+  send: import('./messages.cts').Sender<'choose' | 'download' | 'saved' | 'chunk'>
   warn: (text: string) => void
   getPage: () => Page | null | undefined
 }

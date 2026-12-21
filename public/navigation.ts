@@ -1,3 +1,5 @@
+import type { Controls } from './browser.js'
+import type { Services, Payloads } from '../src/browser/messages.cts'
 import { $ } from './shared.js'
 export function bindNavigation({
   addr,
@@ -7,26 +9,31 @@ export function bindNavigation({
   dimensionsChrome,
   getView,
   reconnect,
+}: Controls & {
+  addr: HTMLInputElement
+  focusWeb: () => void
+  dimensionsChrome: () => { width: number; height: number }
+  reconnect: () => void
 }) {
-  let activeId,
+  let activeId: number | null | undefined,
     lastUrl = ''
-  function services(list) {
+  function services(list: Services) {
     $('services').replaceChildren()
     $('quick').replaceChildren()
     for (const { port, name, quick } of list) {
       const option = document.createElement('option')
-      option.value = port
+      option.value = String(port)
       option.label = name
       $('services').append(option)
       if (quick) {
         const button = document.createElement('button')
-        button.dataset.service = port
+        button.dataset.service = String(port)
         button.textContent = name + ' · ' + port
         $('quick').append(button)
       }
     }
   }
-  const engine = $('engine')
+  const engine = $('engine', 'select')
   try {
     if (localStorage.getItem('miniDesk.engine') === 'bing') engine.value = 'bing'
   } catch {}
@@ -36,7 +43,7 @@ export function bindNavigation({
     } catch {}
     addr.focus()
   }
-  $('nav').onsubmit = (e) => {
+  $('nav', 'form').onsubmit = (e) => {
     e.preventDefault()
     let value = addr.value.trim()
     if (!value) return
@@ -45,12 +52,12 @@ export function bindNavigation({
     addr.blur()
     focusWeb()
   }
-  function searchHelp(url) {
+  function searchHelp(url: string) {
     $('searchHelp').hidden = true
     try {
       const u = new URL(url)
       if (u.origin !== 'https://www.google.com' || !u.pathname.startsWith('/sorry/')) return
-      const next = new URL(u.searchParams.get('continue'))
+      const next = new URL(u.searchParams.get('continue') ?? '')
       if (
         next.origin !== 'https://www.google.com' ||
         next.pathname !== '/search' ||
@@ -58,8 +65,8 @@ export function bindNavigation({
       )
         return
       $('searchHelp').hidden = false
-      $('retrySearch').onclick = () => {
-        addr.value = next.searchParams.get('q')
+      $('retrySearch', 'button').onclick = () => {
+        addr.value = next.searchParams.get('q') ?? ''
         addr.focus()
         addr.select()
         toast('选择地址栏左侧的搜索方式，再按回车')
@@ -67,12 +74,12 @@ export function bindNavigation({
     } catch {}
   }
   $('quick').onclick = (e) => {
-    if (e.target.dataset.service) {
+    if (e.target instanceof HTMLElement && e.target.dataset.service) {
       addr.value = e.target.dataset.service
-      $('nav').requestSubmit()
+      $('nav', 'form').requestSubmit()
     }
   }
-  $('startSearch').onclick = () => addr.focus()
+  $('startSearch', 'button').onclick = () => addr.focus()
   addr.onfocus = () => addr.select()
   addr.onkeydown = (e) => {
     if (e.key === 'Escape') {
@@ -93,7 +100,7 @@ export function bindNavigation({
       focusWeb()
     }
   }
-  function tabs(m) {
+  function tabs(m: Payloads['tabs']) {
     $('welcome').hidden = true
     const bar = $('tabs'),
       scroll = bar.scrollLeft,

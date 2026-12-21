@@ -1,25 +1,30 @@
 import { $, post } from './shared.js'
-const titles = {
-  ssh: 'ECS / SSH',
-  cloudflare: 'Cloudflare Tunnel',
-  proxy: '自定义反向代理',
-  frp: 'FRP',
+import { titles, renderStatus } from './remote-status.js'
+import type { Status } from './remote-status.js'
+import type { RemoteStatus } from '../src/remote/index.cts'
+import type { RequestAction, Timer } from './shared.js'
+type Profile = RemoteStatus['profiles'][number]
+function selectedMode(mode: HTMLSelectElement): keyof typeof titles {
+  const key = mode.value
+  if (key !== 'ssh' && key !== 'proxy' && key !== 'frp' && key !== 'cloudflare')
+    throw Error('Invalid remote mode')
+  return key
 }
-export function bindRemote(request, expired) {
-  const form = $('remoteForm'),
-    mode = $('remoteMode'),
-    token = $('remoteToken'),
+export function bindRemote(request: RequestAction, expired: () => void) {
+  const form = $('remoteForm', 'form'),
+    mode = $('remoteMode', 'select'),
+    token = $('remoteToken', 'input'),
     note = $('remoteNote')
-  let editor,
-    state,
-    timer,
+  let editor: { profile?: Profile; revision: string } | null = null,
+    state: RemoteStatus | undefined,
+    timer: Timer | undefined,
     epoch = 0
-  function fields(id, visible) {
+  function fields(id: string, visible: boolean) {
     $(id).hidden = !visible
     for (const input of $(id).querySelectorAll('input')) input.disabled = !visible
   }
   function layout() {
-    const key = mode.value,
+    const key = selectedMode(mode),
       ssh = key === 'ssh',
       frp = key === 'frp',
       cf = key === 'cloudflare'
@@ -30,7 +35,8 @@ export function bindRemote(request, expired) {
     fields('remoteTokenField', cf || frp)
     $('portKind').textContent = ssh ? 'SSH 端口' : 'frps 端口'
     $('tokenKind').textContent = cf ? 'Tunnel Token' : 'FRP Token'
-    const upstream = 'http://127.0.0.1:' + (ssh || frp ? $('relayListen') : $('ingress')).value
+    const upstream =
+      'http://127.0.0.1:' + (ssh || frp ? $('relayListen', 'input') : $('ingress', 'input')).value
     $('remoteHelp').textContent = {
       ssh:
         '请先在主机核对 ECS 的 SSH 指纹，配置专用密钥。ECS 上 Nginx 转发到 ' +
@@ -52,26 +58,26 @@ export function bindRemote(request, expired) {
             ? '请在主机安装 OpenSSH 客户端'
             : '未检测到客户端'
           : '✓ 已检测到客户端'
-    $('installClient').hidden = !missing || ssh || !!state?.installing
+    $('installClient', 'button').hidden = !missing || ssh || !!state?.installing
     const first = !state?.profiles?.length
     const reuse = editor?.profile?.config.mode === key
     token.required = (cf || frp) && !reuse
     token.placeholder = reuse ? '留空保留原 Token' : '填写 Token'
-    $('startRemote').hidden = !first || !!state?.trial
-    $('startRemote').disabled = missing || !!state?.installing
-    $('saveProfile').hidden = !!state?.trial
-    $('saveProfile').textContent = first ? '仅保存' : '保存配置'
-    $('saveProfile').disabled = !!state?.installing
-    $('saveProfile').classList.toggle('primary', !first)
+    $('startRemote', 'button').hidden = !first || !!state?.trial
+    $('startRemote', 'button').disabled = missing || !!state?.installing
+    $('saveProfile', 'button').hidden = !!state?.trial
+    $('saveProfile', 'button').textContent = first ? '仅保存' : '保存配置'
+    $('saveProfile', 'button').disabled = !!state?.installing
+    $('saveProfile', 'button').classList.toggle('primary', !first)
     $('profileHead').hidden = $('profileNameField').hidden = !!state?.trial
-    $('cancelProfile').hidden = first
-    $('profileName').required = !first
+    $('cancelProfile', 'button').hidden = first
+    $('profileName', 'input').required = !first
     $('remoteWarning').textContent = first
       ? '启用后可从公网登录。请先准备好域名、证书及代理。'
       : '保存不会改变当前连接。请在列表中测试或切换。'
     if (state?.trial) {
-      $('installClient').hidden = true
-      $('startRemote').hidden = true
+      $('installClient', 'button').hidden = true
+      $('startRemote', 'button').hidden = true
       token.disabled = true
       token.placeholder = '试用时无需填写凭据'
       $('remoteWarning').textContent = '试用模式仅预览配置，不保存凭据、不启动隧道。'
@@ -79,18 +85,21 @@ export function bindRemote(request, expired) {
   }
   mode.onchange = () => {
     token.value = ''
-    $('relayConnect').value = mode.value === 'ssh' ? 22 : 7000
+    $('relayConnect', 'input').value = mode.value === 'ssh' ? '22' : '7000'
     layout()
   }
-  $('relayListen').oninput = $('ingress').oninput = layout
-  function edit(profile) {
+  $('relayListen', 'input').oninput = $('ingress', 'input').oninput = layout
+  function edit(profile?: Profile) {
+    if (!state) return
     editor = { profile, revision: state.revision }
     form.reset()
     const c = profile?.config
+    const relay = c && 'relayPort' in c ? c : undefined
+    const ssh = c?.mode === 'ssh' ? c : undefined
     mode.value = c?.mode || 'ssh'
     $('profileTitle').textContent = profile ? '编辑配置' : '新建配置'
-    $('profileName').value = profile?.name || ''
-    $('remoteOrigin').value = c?.origin || ''
+    $('profileName', 'input').value = profile?.name || ''
+    $('remoteOrigin', 'input').value = c?.origin || ''
     let port = state.ingress
     const used = new Set([
       state.localPort,
@@ -98,33 +107,33 @@ export function bindRemote(request, expired) {
       ...state.profiles.map((p) => p.config.ingress),
     ])
     while (used.has(port)) port++
-    $('ingress').value = c?.ingress ?? port
-    $('relayHost').value = c?.host || ''
-    $('relayConnect').value = c?.port || 22
-    $('relayListen').value = c?.relayPort || (state.trial ? 19750 : 18750)
-    $('relayUser').value = c?.user || ''
-    $('relayKey').value = c?.key || 'id_ed25519'
-    $('relayKnownHosts').value = c?.knownHosts || ''
+    $('ingress', 'input').value = String(c?.ingress ?? port)
+    $('relayHost', 'input').value = relay?.host || ''
+    $('relayConnect', 'input').value = String(relay?.port ?? 22)
+    $('relayListen', 'input').value = String(relay?.relayPort ?? (state.trial ? 19750 : 18750))
+    $('relayUser', 'input').value = ssh?.user || ''
+    $('relayKey', 'input').value = ssh?.key || 'id_ed25519'
+    $('relayKnownHosts', 'input').value = ssh?.knownHosts || ''
     form.hidden = false
     $('remoteLive').hidden = $('profileLibrary').hidden = true
     layout()
   }
-  $('newProfile').onclick = () => {
+  $('newProfile', 'button').onclick = () => {
     edit()
-    $('profileName').focus()
+    $('profileName', 'input').focus()
   }
-  $('cancelProfile').onclick = () => {
+  $('cancelProfile', 'button').onclick = () => {
     editor = null
     token.value = ''
     show()
   }
-  let rendered
-  function library(data) {
+  let rendered: string | undefined
+  function library(data: RemoteStatus) {
     const rows = $('profileRows')
     $('profileLibrary').hidden = !data.profiles?.length
     if (!data.profiles?.length) return
     const locked = !!data.job || !!data.installing
-    $('newProfile').disabled = locked
+    $('newProfile', 'button').disabled = locked
     const key = JSON.stringify([data.revision, data.enabled, locked, data.profiles])
     if (rendered === key) return
     rendered = key
@@ -152,7 +161,7 @@ export function bindRemote(request, expired) {
       if (p.pause) details.append(' · 需暂停当前连接')
       row.append(title, details, actions)
       actions.className = 'profileActions'
-      function button(text, click, style = '') {
+      function button(text: string, click: () => void, style = '') {
         const btn = document.createElement('button')
         btn.textContent = text
         btn.disabled = locked
@@ -160,7 +169,7 @@ export function bindRemote(request, expired) {
         btn.className = style
         actions.append(btn)
       }
-      function run(op) {
+      function run(op: 'probe' | 'switch') {
         const test = op === 'probe'
         const warning = p.pause ? '端口或隧道共用，将暂时断开当前公网连接。' : ''
         action(
@@ -206,56 +215,36 @@ export function bindRemote(request, expired) {
     epoch++
     token.value = ''
   }
-  $('settings').addEventListener('close', hide)
+  $('settings', 'dialog').addEventListener('close', hide)
   async function show(test = false) {
     const id = ++epoch
     clearTimeout(timer)
     try {
-      const readOnly = $('remoteTab').dataset.readOnly === 'true'
+      const readOnly = $('remoteTab', 'button').dataset.readOnly === 'true'
       const r = await post(readOnly ? 'remote-summary' : test ? 'remote-test' : 'remote-status')
       if (id !== epoch) return
       if (r.status === 403) return expired()
       if (!r.ok) throw Error()
-      const data = await r.json()
+      const data: Status = await r.json()
       if (id !== epoch) return
+      const { live, locked } = renderStatus(data)
+      if (data.readOnly) {
+        form.hidden = $('profileLibrary').hidden = true
+        $('remoteLive').hidden = false
+        timer = setTimeout(() => show(), data.checking || !data.check ? 2200 : 6000)
+        return
+      }
       state = data
-      const c = data.config,
-        check = data.check
-      const live = data.enabled || data.saved
-      const locked = !!data.job || !!data.installing
-      $('testRemote').disabled =
-        locked || data.enabled === false || data.checking || data.phase === 'retry'
-      $('stopRemote').disabled = locked
-      $('testRemote').textContent = data.checking ? '检测中…' : '测试连接'
-      $('remotePhase').textContent = !live
-        ? '远程访问已关闭'
-        : !c
-          ? '配置载入失败'
-          : data.enabled === false
-            ? '入口未启动'
-            : data.phase === 'retry'
-              ? '连接中断，正在重试'
-              : check?.ws
-                ? '外网入口可用'
-                : check
-                  ? '连接检查未通过'
-                  : '等待验证外网入口'
-      note.classList.toggle('error', !!data.error)
-      note.textContent = data.readOnly
-        ? '当前通过外网访问。请在部署主机打开 http://127.0.0.1:' +
-          data.localPort +
-          '/desk/ 登录后管理连接。'
-        : data.job?.phase || [data.error, data.notice].filter(Boolean).join(' ')
       if (data.invalid) {
         form.hidden = $('remoteLive').hidden = $('profileLibrary').hidden = true
         return
       }
-      if (!editor && !data.readOnly && !data.profiles.length) edit()
+      if (!editor && !data.profiles.length) edit()
       if (editor) {
         layout()
         if (data.installing) timer = setTimeout(() => show(), 1200)
         if (editor.revision !== data.revision) {
-          $('startRemote').disabled = $('saveProfile').disabled = true
+          $('startRemote', 'button').disabled = $('saveProfile', 'button').disabled = true
           note.textContent = '配置已变更，请重新打开远程访问设置。'
         }
         return
@@ -263,58 +252,22 @@ export function bindRemote(request, expired) {
       form.hidden = true
       $('remoteLive').hidden = !live
       library(data)
-      $('stopRemote').hidden = !!data.readOnly
-      if (live) {
-        $('copyRemote').hidden = !c
-        $('testRemote').hidden = !c || !!data.readOnly
-        $('remoteAddress').textContent = c ? c.origin + '/desk/' : '请移除旧配置后重新设置。'
-        $('remoteRoute').textContent = data.readOnly
-          ? titles[c.mode] + ' · 只读'
-          : c
-            ? titles[c.mode] +
-              (c.relayPort ? ' · 中转端口 ' + c.relayPort : '') +
-              ' → 127.0.0.1:' +
-              c.ingress
-            : ''
-        $('remoteChecks').replaceChildren()
-        if (c)
-          for (const [label, key] of [
-            ['HTTPS', 'https'],
-            ['WebSocket', 'ws'],
-            ['来源地址', 'source'],
-          ]) {
-            const box = document.createElement('div'),
-              value = document.createElement('strong')
-            value.textContent = check?.[key] ? '通过' : check ? '未验证' : '检测中'
-            value.className = check?.[key] ? 'pass' : ''
-            box.append(label, value)
-            $('remoteChecks').append(box)
-          }
-        $('checkTime').textContent = check
-          ? '上次检测 ' +
-            new Date(check.time).toLocaleTimeString() +
-            (check.https
-              ? check.sourceHint
-                ? ' · ' + check.sourceHint
-                : ''
-              : ' · 检查 DNS、证书和代理上游端口。')
-          : ''
-      }
       if (data.enabled || locked)
         timer = setTimeout(
           () => show(),
-          data.job ? 850 : data.installing || data.checking || !check ? 2200 : 6000
+          data.job ? 850 : data.installing || data.checking || !data.check ? 2200 : 6000
         )
     } catch {
       note.textContent = '无法读取远程入口状态，请刷新。'
     }
   }
-  function action(operation, extra, title, detail) {
+  function action(operation: string, extra: object, title: string, detail: string) {
+    if (!state) return
     request('remote-change', { operation, revision: state.revision, ...extra }, title, detail)
   }
-  $('remoteRefresh').onclick = () => show()
-  $('testRemote').onclick = () => show(true)
-  $('copyRemote').onclick = async () => {
+  $('remoteRefresh', 'button').onclick = () => show()
+  $('testRemote', 'button').onclick = () => show(true)
+  $('copyRemote', 'button').onclick = async () => {
     try {
       await navigator.clipboard.writeText($('remoteAddress').textContent)
       note.textContent = '已复制访问地址。'
@@ -322,35 +275,38 @@ export function bindRemote(request, expired) {
       note.textContent = '请手动复制访问地址。'
     }
   }
-  $('installClient').onclick = () =>
+  $('installClient', 'button').onclick = () =>
     action(
       'install',
       { mode: mode.value },
       '安装客户端',
       '从官方 GitHub 发布页下载并校验文件，仅安装到 MiniDesk 数据目录。'
     )
-  $('stopRemote').onclick = () =>
+  $('stopRemote', 'button').onclick = () =>
     action('stop', {}, '关闭远程访问', '断开所有外网会话，保留已保存的配置和令牌。可随时重新启用。')
   form.onsubmit = (e) => {
     e.preventDefault()
     if (!state || state.trial || !editor || editor.revision !== state.revision) return
     const config = {
-      mode: mode.value,
-      origin: $('remoteOrigin').value.trim().replace(/\/$/, ''),
-      ingress: Number($('ingress').value),
+      mode: selectedMode(mode),
+      origin: $('remoteOrigin', 'input').value.trim().replace(/\/$/, ''),
+      ingress: Number($('ingress', 'input').value),
     }
     if (['ssh', 'frp'].includes(config.mode))
       Object.assign(config, {
-        host: $('relayHost').value.trim(),
-        port: Number($('relayConnect').value),
-        relayPort: Number($('relayListen').value),
+        host: $('relayHost', 'input').value.trim(),
+        port: Number($('relayConnect', 'input').value),
+        relayPort: Number($('relayListen', 'input').value),
       })
     if (config.mode === 'ssh')
-      Object.assign(config, { user: $('relayUser').value.trim(), key: $('relayKey').value.trim() })
-    if (config.mode === 'ssh' && $('relayKnownHosts').value.trim())
-      config.knownHosts = $('relayKnownHosts').value.trim()
-    const start = e.submitter === $('startRemote')
-    const name = $('profileName').value.trim() || titles[config.mode]
+      Object.assign(config, {
+        user: $('relayUser', 'input').value.trim(),
+        key: $('relayKey', 'input').value.trim(),
+      })
+    if (config.mode === 'ssh' && $('relayKnownHosts', 'input').value.trim())
+      Object.assign(config, { knownHosts: $('relayKnownHosts', 'input').value.trim() })
+    const start = e.submitter === $('startRemote', 'button')
+    const name = $('profileName', 'input').value.trim() || titles[config.mode]
     action(
       start ? 'start' : 'save',
       { id: editor.profile?.id, config, token: token.value.trim(), name },

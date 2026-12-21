@@ -1,3 +1,4 @@
+const { log }: import('../log.cts').API = require('../log.cts')
 import type { Profile } from './profiles.cts'
 import type { Server } from 'node:http'
 import type { Check, Edge } from './edge.cts'
@@ -60,12 +61,7 @@ async function openTunnel(
         state.result?.source !== result.source ||
         state.result?.sourceHint !== result.sourceHint)
     ) {
-      if (result.sourceHint) console.log('MiniDesk source check', result.sourceHint)
-      console.log('MiniDesk remote check', {
-        https: result.https,
-        ws: result.ws,
-        source: result.source,
-      })
+      log.check(result)
     }
     state.result = result
     if (result.https && result.ws) {
@@ -103,8 +99,11 @@ async function openTunnel(
         state.phase = probing ? 'failed' : 'retry'
         state.result = null
         state.error = reason || '客户端已退出，请检查连接参数和凭据。'
-        if (!probing)
-          timer = setTimeout(start, Math.min(60000, 2000 * 2 ** Math.min(5, state.retry++)))
+        if (!probing) {
+          const delay = Math.min(60000, 2000 * 2 ** Math.min(5, state.retry++))
+          log.retry(delay)
+          timer = setTimeout(start, delay)
+        }
       })
     }
     state.phase = cmd ? 'running' : 'proxy'

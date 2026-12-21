@@ -1,3 +1,4 @@
+const { log }: import('./log.cts').API = require('./log.cts')
 import type { IncomingMessage } from 'node:http'
 import type { Config } from './config.cts'
 import type { Session, AuthOptions } from './auth.cts'
@@ -27,9 +28,6 @@ export type Modules = {
 }
 function asBuffer(raw: RawData) {
   return Buffer.isBuffer(raw) ? raw : Array.isArray(raw) ? Buffer.concat(raw) : Buffer.from(raw)
-}
-function errorName(e: unknown) {
-  return e instanceof Error ? ('code' in e ? e.code : e.name) : 'Error'
 }
 const { connection: reportConnection }: import('./connection.cts').API = require('./connection.cts')
 const { readMessage }: import('./channel.cts').API = require('./channel.cts')
@@ -142,7 +140,7 @@ function createService({
       if (req.url.startsWith('/desk/files/')) return await files.handle(req, res)
       await auth.api(req, res, clientSource.get(req))
     } catch (err) {
-      console.error('Account request failed', errorName(err))
+      log.failure('account.request_failed', err)
       if (!res.headersSent) res.writeHead(500)
       res.end()
     }
@@ -151,14 +149,14 @@ function createService({
     JSON.stringify({
       type: 'services',
       list: services.map(({ port, name, quick }) => ({ port, name, quick })),
-    })
+    } satisfies import('./browser/messages.cts').BrowserEvent<'services'>)
   // Isolate a failed handler to its own socket, including asynchronous startup errors.
   async function startChannel(socket: Client, start: (client: Client) => unknown, code: number) {
     try {
       await start(socket)
     } catch (error) {
       metrics.failure('channel')
-      console.error('Channel startup failed', errorName(error))
+      log.failure('channel.start_failed', error)
       socket.close(code)
     }
   }
@@ -243,7 +241,7 @@ function createService({
     if (browser && !modules.browser) {
       shutdown = Promise.all([
         shutdown,
-        browser.shutdown().catch(() => console.error('Chrome shutdown failed')),
+        browser.shutdown().catch((err) => log.failure('browser.shutdown_failed', err)),
       ]).then(() => {})
       browser = null
     }

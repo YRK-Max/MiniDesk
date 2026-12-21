@@ -1,3 +1,4 @@
+const { log }: import('../log.cts').API = require('../log.cts')
 type RequestInfo = Pick<import('node:http').IncomingMessage, 'headers' | 'socket'>
 const { isIP }: typeof import('node:net') = require('node:net')
 const { randomUUID }: typeof import('node:crypto') = require('node:crypto')
@@ -27,7 +28,7 @@ function deviceName(ua = '') {
 // Only trust the edge's last hop after a same-origin probe confirms it replaces
 // or appends to a caller-supplied value. Fail closed to account-only throttling.
 function createSource(secure: boolean) {
-  let trusted: string | null = null,
+  let trusted: 'x-real-ip' | 'x-forwarded-for' | null = null,
     probeId: string | null = null,
     reason: string | undefined
   function value(req: RequestInfo, header: string) {
@@ -54,7 +55,7 @@ function createSource(secure: boolean) {
       return
     probeId = null
     reason = undefined
-    for (const header of ['x-real-ip', 'x-forwarded-for']) {
+    for (const header of ['x-real-ip', 'x-forwarded-for'] as const) {
       const ip = value(req, header)
       if (!ip) continue
       if (ip === marker) reason ??= '代理原样转发了测试地址，请检查来源地址头覆盖设置。'
@@ -88,8 +89,7 @@ function createSource(secure: boolean) {
       probeId = null
     }
     if (!trusted && retries > 0) setTimeout(() => check(origin, retries - 1), 30000).unref()
-    if (previous !== trusted || retries > 0)
-      console.error('MiniDesk client address:', trusted || 'unverified; account throttling only')
+    if (previous !== trusted || retries > 0) log.source(trusted)
     return reason
   }
   return { get, observe, check, verified: () => !!trusted }

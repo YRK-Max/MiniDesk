@@ -59,7 +59,7 @@ async function wizard(target = paths(), options = {}) {
         return res.end(fs.readFileSync(path.join(root, 'public', 'setup.html')))
       }
       if (
-        /^\/desk\/(setup\.js|password-policy\.mjs|setup\.css|styles\.css|favicon\/|fonts\/geist-)/.test(
+        /^\/desk\/(setup\.js|shared\.js|password-policy\.mjs|setup\.css|styles\.css|favicon\/|fonts\/geist-)/.test(
           req.url
         ) &&
         serve(req.url, res)

@@ -15,7 +15,7 @@ const digest = (password: string, salt: Uint8Array) =>
 const {
   validPassword,
   passwordHint,
-}: typeof import('./password-policy.mjs') = require('./password-policy.mjs')
+}: typeof import('../../public/password-policy.mjs') = require('../../public/password-policy.mjs')
 function readAccount(db: DatabaseSync) {
   return db.prepare('SELECT * FROM account WHERE id=1').get() as Account | undefined
 }

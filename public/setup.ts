@@ -1,10 +1,10 @@
 import { validPassword, passwordHint } from './password-policy.mjs'
-const byId = (id) => document.getElementById(id)
+import { $ as byId } from './shared.js'
 const key = 'minidesk.setup'
 let token = location.hash.slice(1)
 try {
   if (token) sessionStorage.setItem(key, token)
-  else token = sessionStorage.getItem(key)
+  else token = sessionStorage.getItem(key) ?? ''
 } catch {}
 function forgetToken() {
   try {
@@ -12,11 +12,11 @@ function forgetToken() {
   } catch {}
 }
 history.replaceState(null, '', '/')
-const wizard = byId('wizard'),
-  next = byId('next'),
-  back = byId('back'),
+const wizard = byId('wizard', 'form'),
+  next = byId('next', 'button'),
+  back = byId('back', 'button'),
   notice = byId('notice')
-async function api(path, data = {}) {
+async function api(path: string, data = {}) {
   const r = await fetch('/' + path, {
     method: 'POST',
     headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
@@ -30,9 +30,9 @@ async function api(path, data = {}) {
   if (!r.ok) throw Error(result.error || '无法初始化，请检查输入。')
   return result
 }
-const portInput = byId('port'),
+const portInput = byId('port', 'input'),
   statusLine = byId('portStatus')
-let timer,
+let timer: import('./shared.js').Timer | undefined,
   revision = 0,
   trialMode = false
 function previewPort() {
@@ -51,13 +51,13 @@ function previewPort() {
     } catch (e) {
       if (current === revision) {
         statusLine.classList.add('error')
-        statusLine.textContent = e.message
+        statusLine.textContent = e instanceof Error ? e.message : '端口检查失败'
       }
     }
   }, 250)
 }
 portInput.oninput = previewPort
-function step(second) {
+function step(second: boolean) {
   if (second) previewPort()
   byId('account').hidden = second
   byId('features').hidden = back.hidden = !second
@@ -67,8 +67,8 @@ function step(second) {
   byId(second ? 'device' : 'user').focus()
 }
 back.onclick = () => step(false)
-byId('share').onchange = () => {
-  byId('directory').hidden = !byId('share').checked
+byId('share', 'input').onchange = () => {
+  byId('directory').hidden = !byId('share', 'input').checked
 }
 wizard.noValidate = true
 wizard.onsubmit = async (e) => {
@@ -77,30 +77,30 @@ wizard.onsubmit = async (e) => {
   const second = byId('account').hidden
   for (const input of byId(second ? 'features' : 'account').querySelectorAll('input'))
     if (!input.reportValidity()) return
-  const password = byId('secret').value
+  const password = byId('secret', 'input').value
   if (!validPassword(password)) {
     notice.textContent = passwordHint
     return
   }
-  if (password !== byId('repeat').value) {
+  if (password !== byId('repeat', 'input').value) {
     notice.textContent = '两次输入的密码不一致。'
     return
   }
   if (!second) return step(true)
-  const folder = byId('share').checked ? byId('folder').value : ''
-  if (byId('share').checked && !folder) {
+  const folder = byId('share', 'input').checked ? byId('folder', 'input').value : ''
+  if (byId('share', 'input').checked && !folder) {
     notice.textContent = '请填写完整的分享目录。'
     return
   }
   next.disabled = back.disabled = true
   try {
     const { url } = await api('create', {
-      username: byId('user').value,
+      username: byId('user', 'input').value,
       password,
-      port: Number(byId('port').value),
-      deviceName: byId('device').value,
-      terminal: byId('term').checked,
-      browser: byId('browser').checked,
+      port: Number(byId('port', 'input').value),
+      deviceName: byId('device', 'input').value,
+      terminal: byId('term', 'input').checked,
+      browser: byId('browser', 'input').checked,
       folder,
     })
     clearTimeout(timer)
@@ -116,7 +116,7 @@ wizard.onsubmit = async (e) => {
     link.className = 'brand'
     wizard.append(label, link)
   } catch (err) {
-    notice.textContent = err.message
+    notice.textContent = err instanceof Error ? err.message : '初始化失败'
     next.disabled = back.disabled = false
   }
 }
@@ -126,18 +126,18 @@ api('info')
       trialMode = true
       document.title = 'MiniDesk · 本机试用'
       byId('setupMode').textContent = '本机试用'
-      byId('device').value = 'MiniDesk 试用'
+      byId('device', 'input').value = 'MiniDesk 试用'
       byId('accountHint').textContent =
         '独立账号和浏览器数据，仅限本机。关闭后保留进度，终端仍使用当前系统账号。'
     }
-    byId('term').checked = shell
-    byId('term').disabled = !shell
-    byId('browser').disabled = !chrome
-    byId('browser').checked = (!shell || trial) && chrome
+    byId('term', 'input').checked = shell
+    byId('term', 'input').disabled = !shell
+    byId('browser', 'input').disabled = !chrome
+    byId('browser', 'input').checked = (!shell || trial) && chrome
     byId('shellName').textContent = terminalName + ' 终端' + (shell ? '' : ' · 未安装')
     byId('browserName').textContent =
       '独立浏览器' + (chrome ? '' : ' · 未检测到 Chrome 或 Chromium')
-    byId('port').value = port
+    byId('port', 'input').value = port
     next.disabled = false
   })
   .catch((e) => (notice.textContent = e.message))

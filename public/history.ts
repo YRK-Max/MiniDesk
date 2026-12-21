@@ -1,14 +1,26 @@
+import type { Terminal } from '@xterm/xterm'
+import type { Scroll, PaneState } from '../src/tmux-scroll.cts'
+import type { Timer } from './shared.js'
+type Drag = { id: number; position: number; pane: string; app: boolean; grab: number }
 import { $ } from './shared.js'
 
-export function bindHistory(t, host, send) {
+export function bindHistory(
+  t: Terminal,
+  host: HTMLElement,
+  send: (data: Omit<Scroll, 'type'>) => void
+) {
   const rail = $('historyRail'),
     thumb = $('historyThumb')
-  let state, drag, timer, repeat, seekTimer
+  let state: PaneState | null = null,
+    drag: Drag | null = null,
+    timer: Timer | undefined,
+    repeat: Timer | undefined,
+    seekTimer: Timer | undefined
   function refresh() {
     clearTimeout(timer)
     timer = setTimeout(() => send({}), 160)
   }
-  const clamp = (v) => Math.min(1, Math.max(0, v))
+  const clamp = (v: number) => Math.min(1, Math.max(0, v))
   function render() {
     if (!state) return
     const app = drag ? drag.app : state.app
@@ -18,7 +30,7 @@ export function bindHistory(t, host, send) {
     thumb.style.height = height + 'px'
     thumb.style.transform =
       'translateY(' + Math.round((rail.clientHeight - height) * position) + 'px)'
-    rail.setAttribute('aria-valuenow', Math.round(position * 100))
+    rail.setAttribute('aria-valuenow', String(Math.round(position * 100)))
     rail.title = app
       ? '上下拖动加速滚动应用，松开停止。按住 Alt 拖动可查看 tmux 历史。'
       : state.history
@@ -26,7 +38,7 @@ export function bindHistory(t, host, send) {
         : '当前窗格暂无历史'
     rail.classList.toggle('appScroll', app)
   }
-  function update(value) {
+  function update(value: PaneState) {
     state = value
     rail.hidden = false
     if (drag && (drag.pane !== state.pane || (drag.app && !state.app))) finish()
@@ -35,10 +47,11 @@ export function bindHistory(t, host, send) {
   // Full-screen mouse applications own their scrollback and expose no absolute length.
   // Feed wheel events through xterm at the active pane, never send arrow keys to the shell.
   function wheel() {
-    if (!drag?.app || !state.app || t.modes.mouseTrackingMode === 'none') return
+    if (!drag?.app || !state?.app || t.modes.mouseTrackingMode === 'none') return
     if (document.hidden) return finish()
     const distance = drag.position * 2 - 1
-    const rect = host.querySelector('.xterm-screen').getBoundingClientRect()
+    const rect = host.querySelector('.xterm-screen')?.getBoundingClientRect()
+    if (!rect || !t.element) return
     for (let i = 0; i < Math.round(Math.abs(distance) * 5); i++)
       t.element.dispatchEvent(
         new WheelEvent('wheel', {
@@ -51,7 +64,7 @@ export function bindHistory(t, host, send) {
         })
       )
   }
-  function move(e) {
+  function move(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return
     const travel = rail.clientHeight - thumb.offsetHeight
     drag.position = clamp(
@@ -59,7 +72,7 @@ export function bindHistory(t, host, send) {
     )
     if (!drag.app && !seekTimer)
       seekTimer = setTimeout(() => {
-        seekTimer = null
+        seekTimer = undefined
         if (drag && !drag.app) send({ pane: drag.pane, fraction: drag.position })
       }, 50)
     render()
@@ -70,6 +83,7 @@ export function bindHistory(t, host, send) {
     rail.setPointerCapture(e.pointerId)
     drag = {
       id: e.pointerId,
+      position: 0,
       pane: state.pane,
       app: state.app && !e.altKey,
       grab:
@@ -86,8 +100,8 @@ export function bindHistory(t, host, send) {
     if (!drag) return
     clearInterval(repeat)
     clearTimeout(seekTimer)
-    seekTimer = null
-    if (!drag.app && state.pane === drag.pane) send({ pane: drag.pane, fraction: drag.position })
+    seekTimer = undefined
+    if (!drag.app && state?.pane === drag.pane) send({ pane: drag.pane, fraction: drag.position })
     drag = null
     rail.classList.remove('dragging')
     render()
@@ -99,21 +113,23 @@ export function bindHistory(t, host, send) {
   rail.onpointercancel = finish
   rail.onpointerup = finish
   window.addEventListener('blur', finish)
-  function scrollLines(amount) {
+  function scrollLines(amount: number) {
+    if (!state || !state.history) return
     state.offset = Math.min(state.history, Math.max(0, state.offset + amount))
     send({ pane: state.pane, fraction: 1 - state.offset / state.history })
     render()
   }
-  function step(key) {
+  function step(key: string) {
     if (!state || state.app || !state.history) return false
-    const amount = {
+    const amounts: Record<string, number> = {
       ArrowUp: 1,
       ArrowDown: -1,
       PageUp: state.rows - 1,
       PageDown: 1 - state.rows,
       Home: state.history,
       End: -state.history,
-    }[key]
+    }
+    const amount = amounts[key]
     if (!Number.isFinite(amount)) return false
     scrollLines(amount)
     return true
@@ -125,8 +141,8 @@ export function bindHistory(t, host, send) {
   // Preserve application mouse reporting. Accumulate high precision trackpad
   // deltas and issue a single seek per animation frame for shell history.
   let pending = 0,
-    scheduled,
-    activePane
+    scheduled = 0,
+    activePane: string | undefined
   host.addEventListener(
     'wheel',
     (e) => {
@@ -183,7 +199,7 @@ export function bindHistory(t, host, send) {
     clearInterval(repeat)
     clearTimeout(timer)
     clearTimeout(seekTimer)
-    seekTimer = null
+    seekTimer = undefined
     rail.hidden = true
     rail.classList.remove('dragging')
   }

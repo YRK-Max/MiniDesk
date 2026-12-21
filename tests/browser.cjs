@@ -205,6 +205,18 @@ async function run() {
   await page.keyboard.press('Control+a')
   await page.keyboard.type('xyz')
   await title('xyz')
+  await page.locator('#ime').evaluate((ime) => {
+    ime.dispatchEvent(new CompositionEvent('compositionstart'))
+    ime.value = 'pin'
+    ime.dispatchEvent(
+      new InputEvent('input', { inputType: 'insertCompositionText', isComposing: true })
+    )
+    ime.value = '拼'
+    ime.dispatchEvent(new CompositionEvent('compositionend', { data: '拼' }))
+    ime.dispatchEvent(new InputEvent('input', { inputType: 'insertFromComposition', data: '拼' }))
+  })
+  await page.keyboard.type('z')
+  await title('xyz拼z')
   console.log('text ok')
   await page.click('#screen', { position: { x: 30, y: 60 } })
   await page.waitForSelector('#transferBtn')

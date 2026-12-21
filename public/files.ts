@@ -1,45 +1,47 @@
+import type { ListedFile } from '../src/files/listing.cts'
+type Responses = { list: ListedFile[]; prepare: { url: string; name: string } }
 import { $, post } from './shared.js'
 import { failure } from './security.js'
 const format = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' })
 const compare = new Intl.Collator('zh-CN', { numeric: true })
-function size(bytes) {
+function size(bytes: number) {
   const unit = Math.min(4, Math.floor(Math.log2(bytes || 1) / 10))
   return (bytes / 1024 ** unit).toFixed(unit ? 1 : 0) + ' ' + ['B', 'KB', 'MB', 'GB', 'TB'][unit]
 }
-function button(text, click) {
+function button(text: string, click: () => void) {
   const el = document.createElement('button')
   el.textContent = text
   el.onclick = click
   return el
 }
-export function bindFiles(expired) {
-  const panel = $('filePanel'),
-    form = $('fileVerify'),
+export function bindFiles(expired: () => void) {
+  const panel = $('filePanel', 'dialog'),
+    form = $('fileVerify', 'form'),
     browser = $('fileBrowser'),
-    search = $('fileSearch'),
-    order = $('fileOrder'),
-    all = $('fileAll'),
-    save = $('fileSave'),
-    rows = $('fileRows')
+    search = $('fileSearch', 'input'),
+    order = $('fileOrder', 'select'),
+    all = $('fileAll', 'input'),
+    save = $('fileSave', 'button'),
+    rows = $('fileRows', 'tbody')
   let root = 0,
-    parts = [],
-    entries = [],
-    visible = [],
+    parts: string[] = [],
+    entries: ListedFile[] = [],
+    visible: ListedFile[] = [],
     limit = 200,
     version = 0,
     saving = false
-  const selected = new Set()
-  function note(text, error = false) {
+  const selected = new Set<string>()
+  function note(text: string, error = false) {
     $('fileNote').classList.toggle('error', error)
     $('fileNote').textContent = text
   }
-  async function request(path, data) {
+  async function request<K extends keyof Responses>(path: K, data: object): Promise<Responses[K]> {
     const r = await post('files/' + path, JSON.stringify(data))
     if (r.status === 401) expired()
     if (!r.ok)
       throw Error(
         {
-          403: '无权读取，请检查 主机 的文件与文件夹权限。',
+          403: '无权读取，请检查主机的文件与文件夹权限。',
           404: '文件已移动或不存在，请刷新。',
           413: '项目过多，请进入子目录分批下载。',
           429: '请求较多，请稍后再试。',
@@ -56,7 +58,7 @@ export function bindFiles(expired) {
     save.disabled = saving || !selected.size
     save.textContent = saving ? '准备中…' : '下载所选'
   }
-  async function download(names) {
+  async function download(names: string[]) {
     if (saving) return
     saving = true
     selection()
@@ -70,7 +72,7 @@ export function bindFiles(expired) {
       a.click()
       note('已请求下载 ' + job.name + '，请在浏览器下载列表中查看进度。')
     } catch (e) {
-      note(e.message, true)
+      note(e instanceof Error ? e.message : '请求失败', true)
     } finally {
       saving = false
       selection()
@@ -90,7 +92,7 @@ export function bindFiles(expired) {
             ? b.mtime - a.mtime
             : order.value === 'largest'
               ? b.size - a.size
-              : b.dir - a.dir
+              : Number(b.dir) - Number(a.dir)
         return rank || compare.compare(a.name, b.name)
       })
     rows.replaceChildren()
@@ -120,7 +122,7 @@ export function bindFiles(expired) {
       tr.insertCell().textContent = format.format(e.mtime)
       tr.insertCell().append(button(e.dir ? '打包下载' : '下载', () => download([e.name])))
     }
-    $('fileMore').hidden = visible.length <= limit
+    $('fileMore', 'button').hidden = visible.length <= limit
     $('fileEmpty').textContent = visible.length
       ? ''
       : term
@@ -128,7 +130,7 @@ export function bindFiles(expired) {
         : '此处没有可下载的文件'
     selection()
   }
-  async function load(index, path) {
+  async function load(index: number, path: string[]) {
     const id = ++version
     root = index
     parts = path
@@ -145,7 +147,7 @@ export function bindFiles(expired) {
         button((i ? ' / ' : '') + label, () => load(index, path.slice(0, i)))
       )
     )
-    $('fileUp').disabled = !path.length
+    $('fileUp', 'button').disabled = !path.length
     try {
       const data = await request('list', { root, parts })
       if (id !== version) return
@@ -154,7 +156,7 @@ export function bindFiles(expired) {
     } catch (e) {
       if (id === version) {
         $('fileEmpty').textContent = ''
-        note(e.message, true)
+        note(e instanceof Error ? e.message : '请求失败', true)
       }
     }
   }
@@ -168,11 +170,11 @@ export function bindFiles(expired) {
       if (r.status === 403) {
         note('')
         form.hidden = false
-        $('filePassword').focus()
+        $('filePassword', 'input').focus()
         return
       }
       if (!r.ok) throw Error()
-      const roots = await r.json()
+      const roots: string[] = await r.json()
       if (id !== version) return
       $('fileRoots').replaceChildren(...roots.map((name, i) => button(name, () => load(i, []))))
       form.hidden = true
@@ -182,16 +184,19 @@ export function bindFiles(expired) {
       note('无法连接文件服务，请关闭后重试。', true)
     }
   }
-  $('files').onclick = () => {
+  $('files', 'button').onclick = () => {
     panel.showModal()
     open()
   }
   form.onsubmit = async (e) => {
     e.preventDefault()
-    const btn = form.querySelector('button')
+    const btn = form.querySelector('button')!
     btn.disabled = true
     try {
-      const r = await post('files-enable', JSON.stringify({ password: $('filePassword').value }))
+      const r = await post(
+        'files-enable',
+        JSON.stringify({ password: $('filePassword', 'input').value })
+      )
       if (r.status === 401) return expired()
       if (!r.ok) return note(failure(r), true)
       if (panel.open) await open()
@@ -217,10 +222,10 @@ export function bindFiles(expired) {
     search.value = ''
     note('')
   }
-  $('fileClose').onclick = () => panel.close()
-  $('fileRefresh').onclick = () => load(root, parts)
-  $('fileUp').onclick = () => load(root, parts.slice(0, -1))
-  $('fileMore').onclick = () => {
+  $('fileClose', 'button').onclick = () => panel.close()
+  $('fileRefresh', 'button').onclick = () => load(root, parts)
+  $('fileUp', 'button').onclick = () => load(root, parts.slice(0, -1))
+  $('fileMore', 'button').onclick = () => {
     limit += 200
     render(false)
   }

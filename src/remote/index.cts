@@ -1,3 +1,4 @@
+const { log }: import('../log.cts').API = require('../log.cts')
 import type { Profile } from './profiles.cts'
 import type { Edge, Check } from './edge.cts'
 import type { Server } from 'node:http'
@@ -258,7 +259,7 @@ function createRemote(dir: string, port: number, { trial = false } = {}) {
           active = await launch(store.active, store.command(store.active))
         } catch (e) {
           fault = message(e)
-          console.error('远程入口未启动，请在本机设置中检查。')
+          log.failure('remote.start_failed', e)
         }
       }
     },
@@ -268,6 +269,7 @@ function createRemote(dir: string, port: number, { trial = false } = {}) {
     },
   }
 }
+export type RemoteStatus = ReturnType<ReturnType<typeof createRemote>['status']>
 const api = { createRemote }
 export type API = typeof api
 module.exports = api

@@ -2,32 +2,38 @@ import { $ } from './shared.js'
 
 export function serviceEditor() {
   const rows = $('serviceRows'),
-    add = $('addService')
-  let reserved
+    add = $('addService', 'button')
+  let reserved: number
   function refresh() {
     const list = [...rows.children]
     add.disabled = list.length >= 64
     for (const [i, row] of list.entries()) {
-      row.querySelector('.up').disabled = i === 0
-      row.querySelector('.down').disabled = i === list.length - 1
+      row.querySelector<HTMLButtonElement>('.up')!.disabled = i === 0
+      row.querySelector<HTMLButtonElement>('.down')!.disabled = i === list.length - 1
     }
   }
-  function append({ name = '', host = 'localhost', port = '', quick = true } = {}) {
-    const row = $('serviceTemplate').content.firstElementChild.cloneNode(true)
-    const field = (key) => row.querySelector('[name="' + key + '"]')
+  function append({
+    name = '',
+    host = 'localhost',
+    port = '',
+    quick = true,
+  }: { name?: string; host?: string; port?: string | number; quick?: boolean } = {}) {
+    const row = $('serviceTemplate', 'template').content.firstElementChild?.cloneNode(true)
+    if (!(row instanceof HTMLElement)) throw Error('Missing service row')
+    const field = (key: string) => row.querySelector<HTMLInputElement>('[name="' + key + '"]')!
     field('name').value = name
     field('host').value = host
-    field('port').value = port
+    field('port').value = String(port)
     field('quick').checked = quick
-    row.querySelector('.remove').onclick = () => {
+    row.querySelector<HTMLButtonElement>('.remove')!.onclick = () => {
       row.remove()
       refresh()
     }
-    row.querySelector('.up').onclick = () => {
+    row.querySelector<HTMLButtonElement>('.up')!.onclick = () => {
       row.previousElementSibling?.before(row)
       refresh()
     }
-    row.querySelector('.down').onclick = () => {
+    row.querySelector<HTMLButtonElement>('.down')!.onclick = () => {
       row.nextElementSibling?.after(row)
       refresh()
     }
@@ -38,7 +44,7 @@ export function serviceEditor() {
     append().focus()
     refresh()
   }
-  function load(list, port) {
+  function load(list: import('../src/config.cts').Config['services'], port: number) {
     reserved = port
     rows.replaceChildren()
     list.forEach(append)
@@ -48,7 +54,7 @@ export function serviceEditor() {
     const result = [],
       ports = new Set()
     for (const row of rows.children) {
-      const field = (key) => row.querySelector('[name="' + key + '"]')
+      const field = (key: string) => row.querySelector<HTMLInputElement>('[name="' + key + '"]')!
       const name = field('name').value.trim(),
         host = field('host').value.trim(),
         port = field('port').valueAsNumber
@@ -63,7 +69,7 @@ export function serviceEditor() {
         error = port === reserved ? '不能使用 MiniDesk 自身端口' : '服务端口不能重复'
         invalid = 'port'
       }
-      if (invalid) {
+      if (invalid && error) {
         const input = field(invalid)
         input.setCustomValidity(error)
         input.reportValidity()

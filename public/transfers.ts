@@ -1,23 +1,26 @@
+import type { Controls } from './browser.js'
+import type { BrowserEvent } from '../src/browser/messages.cts'
 import { $ } from './shared.js'
-export function bindTransfers({ chromeSend, toast, getView }) {
-  let chunks = []
-  function transfer(label, callback) {
+export function bindTransfers({ chromeSend, toast, getView }: Controls) {
+  let chunks: BlobPart[] = []
+  function transfer(label: string, callback: () => void) {
     $('transfer').hidden = false
-    $('transferBtn').textContent = label
-    $('transferBtn').onclick = () => {
+    $('transferBtn', 'button').textContent = label
+    $('transferBtn', 'button').onclick = () => {
       $('transfer').hidden = true
       callback()
     }
   }
-  $('cancelTransfer').onclick = () => {
+  $('cancelTransfer', 'button').onclick = () => {
     $('transfer').hidden = true
   }
-  function chooseFile(id) {
-    const input = $('fileInput'),
+  function chooseFile(id: number) {
+    const input = $('fileInput', 'input'),
       v = getView()
+    if (!v) return
     input.value = ''
     input.onchange = async () => {
-      const file = input.files[0]
+      const file = input.files?.[0]
       if (!file) return
       if (file.size > 20 * 1024 * 1024) return toast('单个文件上限 20 MB')
       toast('正在传输文件…')
@@ -40,7 +43,7 @@ export function bindTransfers({ chromeSend, toast, getView }) {
     input.click()
   }
 
-  function receive(m) {
+  function receive(m: BrowserEvent<'choose' | 'download' | 'chunk' | 'saved'>) {
     switch (m.type) {
       case 'choose':
         transfer('从本机选择文件（上限 20 MB）', () => chooseFile(m.id))
@@ -68,7 +71,7 @@ export function bindTransfers({ chromeSend, toast, getView }) {
 
   function reset() {
     chunks = []
-    $('fileInput').onchange = $('transferBtn').onclick = null
+    $('fileInput', 'input').onchange = $('transferBtn', 'button').onclick = null
   }
   return { receive, reset }
 }
