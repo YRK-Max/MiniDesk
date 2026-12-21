@@ -132,9 +132,16 @@ function createAuth({
         const error = await remote.change(data)
         if (error) return respond(res, 422, { error })
         audit(
-          { start: '启用远程入口', stop: '关闭远程入口', install: '安装隧道客户端' }[
-            data.operation
-          ],
+          {
+            save: '保存远程配置',
+            switch: '请求切换远程入口',
+            probe: '测试远程配置',
+            delete: '删除远程配置',
+            discard: '撤销远程配置修改',
+            start: '启用远程入口',
+            stop: '关闭远程入口',
+            install: '安装隧道客户端',
+          }[data.operation],
           s
         )
         return respond(res, 204)

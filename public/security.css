@@ -397,3 +397,57 @@ dialog button:disabled,
     grid-column: auto;
   }
 }
+#remotePanel #remoteNote:not(.error) {
+  color: #9fdbbe;
+}
+#remoteNote:empty {
+  display: none;
+}
+#profileLibrary {
+  border-top: 1px solid #354043;
+  margin-top: 16px;
+  padding-top: 8px;
+}
+#profileRows article {
+  padding: 12px 14px;
+  border: 1px solid #344044;
+  border-radius: 10px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+#profileRows article.selected {
+  border-color: #396552;
+  background: #162724;
+}
+#profileRows strong {
+  font-size: 14px;
+}
+#profileRows article.selected strong {
+  color: #a7edc7;
+}
+#profileRows small {
+  display: block;
+  color: #a7bcb9;
+  margin: 4px 0 10px;
+}
+.profileActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.profileActions button {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.profileActions .danger {
+  margin-left: auto;
+  color: #ffbaa5;
+}
+#remoteForm .primary {
+  width: auto;
+  flex: 1;
+}
+#remotePanel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

@@ -3,7 +3,7 @@ const { randomUUID } = require('node:crypto')
 const { WebSocket, WebSocketServer } = require('ws')
 const { createSource } = require('../security/source')
 // Verify both transports through the configured public hostname. No login cookies leave the host.
-function edge(config, server) {
+function edge(config, server, probeOnly = false) {
   const { origin, ingress } = config,
     host = new URL(origin).host
   const source = createSource(true)
@@ -16,6 +16,7 @@ function edge(config, server) {
       res.setHeader('Cache-Control', 'no-store')
       return res.writeHead(204, { 'X-MiniDesk-Probe': answer }).end()
     }
+    if (probeOnly) return res.writeHead(403).end()
     req.edge = entry
     server.emit('request', req, res)
   })
@@ -24,6 +25,7 @@ function edge(config, server) {
       return s.destroy()
     if (req.url === challenge)
       return probes.handleUpgrade(req, s, head, (ws) => ws.close(1000, answer))
+    if (probeOnly) return s.destroy()
     req.edge = entry
     server.emit('upgrade', req, s, head)
   })
@@ -55,7 +57,7 @@ function edge(config, server) {
           })
           controller.signal.addEventListener('abort', () => ws.terminate(), { once: true })
         })
-        if (entry.active) {
+        if (entry.active && !probeOnly) {
           await source.check(origin, 0)
           status.source = source.verified()
         }
@@ -68,6 +70,9 @@ function edge(config, server) {
   }
   return {
     entry,
+    promote() {
+      probeOnly = false
+    },
     listen: () =>
       new Promise((resolve, reject) =>
         listener.once('error', reject).listen(ingress, '127.0.0.1', resolve)

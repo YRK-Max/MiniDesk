@@ -26,7 +26,8 @@
     "setup:web": "node scripts/web-setup.js",
     "release:local": "node scripts/release.js",
     "tunnel:install": "node scripts/tunnel-install.js",
-    "trial": "node scripts/launch.js --trial"
+    "trial": "node scripts/launch.js --trial",
+    "test:relay": "node tests/relay-switch.cjs"
   },
   "keywords": [],
   "license": "MIT",

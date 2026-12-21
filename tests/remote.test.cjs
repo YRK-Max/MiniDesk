@@ -131,3 +131,48 @@ test('local password protects the ingress, cookies and controls stay isolated', 
   assert.equal(remote.status().saved, false)
   assert.equal((await local('check')).status, 200)
 })
+test('legacy import, staged edits, restore, credential isolation and deletion', async (t) => {
+  const dir = temp(t)
+  const { profiles } = require('../src/remote/profiles')
+  const file = path.join(dir, 'remote.json')
+  const config = { ...base, mode: 'cloudflare' }
+  const first = 'a'.repeat(44),
+    second = 'b'.repeat(44)
+  credentials(dir, config, first)
+  fs.writeFileSync(file, JSON.stringify(config), { mode: 0o600 })
+  let store = profiles(dir, 8750)
+  store.load()
+  assert.deepEqual(store.active.config, config)
+  const id = store.active.id
+  const edited = store.save({
+    id,
+    name: 'Updated',
+    config: { ...config, ingress: 8752 },
+    token: second,
+  })
+  const newFile = path.join(dir, 'tunnel-' + edited.secret, 'minidesk-cloudflare.token')
+  assert.equal(fs.readFileSync(newFile, 'utf8'), second)
+  store = profiles(dir, 8750)
+  store.load()
+  assert.equal(store.active.config.ingress, 8751)
+  assert.equal(store.find(id).config.ingress, 8752)
+  assert.throws(() => store.remove(id))
+  store.discard(id)
+  assert.equal(fs.existsSync(newFile), false)
+  assert.equal(store.find(id).config.ingress, 8751)
+  const frp = { ...base, mode: 'frp', host: 'relay.example.org', port: 7000, relayPort: 18750 }
+  const f = store.save({ name: 'FRP', config: frp, token: second })
+  assert.throws(() => store.save({ id: f.id, config: { ...frp, host: 'other.example.org' } }))
+  const changed = store.save({ id: f.id, config: { ...frp, ingress: 8754 } })
+  const text = fs.readFileSync(
+    path.join(dir, 'tunnel-' + changed.secret, 'minidesk-frpc.toml'),
+    'utf8'
+  )
+  assert.ok(text.includes(second) && text.includes('localPort = 8754'))
+  assert.ok(!fs.readFileSync(file, 'utf8').includes(second))
+  assert.throws(() => store.save({ name: 'FRP', config: frp, token: first }))
+  store.activate(null)
+  store.remove(id)
+  store.remove(f.id)
+  assert.deepEqual(fs.readdirSync(dir), ['remote.json'])
+})

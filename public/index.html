@@ -355,7 +355,16 @@
         <h3 id="remotePhase">读取中…</h3>
         <button id="remoteRefresh">刷新</button>
       </div>
+      <p id="remoteNote" role="status"></p>
       <form id="remoteForm" hidden>
+        <div class="securityHead" id="profileHead">
+          <h3 id="profileTitle">新建配置</h3>
+          <button type="button" id="cancelProfile">取消</button>
+        </div>
+        <label id="profileNameField">
+          配置名称
+          <input id="profileName" maxlength="48" placeholder="例如 家中 ECS" />
+        </label>
         <label>
           接入方式
           <select id="remoteMode">
@@ -421,7 +430,10 @@
         <p id="remoteWarning">
           启用后，持有账号密码的人可从外网访问工作台及已开放的功能。请先配置专用域名和 HTTPS。
         </p>
-        <button class="primary" id="startRemote">验证密码并启用</button>
+        <div class="profileActions">
+          <button id="saveProfile" type="submit">仅保存</button>
+          <button class="primary" id="startRemote" type="submit">保存并启用</button>
+        </div>
       </form>
       <div id="remoteLive" hidden>
         <div class="securityHead">
@@ -433,10 +445,16 @@
         <p id="checkTime"></p>
         <div class="securityHead">
           <button id="testRemote">测试连接</button>
-          <button id="stopRemote">停止并移除配置</button>
+          <button id="stopRemote">停止并保留配置</button>
         </div>
       </div>
-      <p id="remoteNote" role="status"></p>
+      <section id="profileLibrary" hidden>
+        <div class="securityHead">
+          <h3>已保存的配置</h3>
+          <button id="newProfile">＋ 新建配置</button>
+        </div>
+        <div id="profileRows"></div>
+      </section>
     </div>
     <div id="runtime" hidden>
       <div class="securityHead">

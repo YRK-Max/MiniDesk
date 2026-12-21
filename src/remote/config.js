@@ -92,7 +92,7 @@ remotePort = ${c.relayPort}
     writePrivate(path.join(dir, 'minidesk-frpc.toml'), data)
   }
 }
-function command(dir, c) {
+function command(dir, c, secretDir = dir) {
   if (c.mode === 'proxy') return null
   const exe = locate(dir, c.mode)
   if (!exe) throw Error('未找到隧道客户端，请先安装。')
@@ -149,9 +149,9 @@ function command(dir, c) {
         '--no-autoupdate',
         'run',
         '--token-file',
-        privateFile(path.join(dir, 'minidesk-cloudflare.token')),
+        privateFile(path.join(secretDir, 'minidesk-cloudflare.token')),
       ],
     ]
-  return [exe, ['-c', privateFile(path.join(dir, 'minidesk-frpc.toml'))]]
+  return [exe, ['-c', privateFile(path.join(secretDir, 'minidesk-frpc.toml'))]]
 }
 module.exports = { parse, credentials, command, writePrivate, privateFile }
