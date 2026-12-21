@@ -326,11 +326,14 @@ dialog button:disabled,
   color: #c1d3d0;
   min-width: 0;
 }
+#remoteForm input {
+  padding-inline: 8px;
+}
 #remoteForm input,
 #remoteMode {
   display: block;
   width: 100%;
-  padding: 8px;
+  padding-block: 8px;
   margin: 5px 0 12px;
   min-width: 0;
 }
@@ -493,14 +496,18 @@ dialog button:disabled,
   align-items: center;
   gap: 5px;
 }
+.trendTools {
+  flex-wrap: wrap;
+}
 #trendMetric {
   min-width: 0;
-  max-width: 48%;
+  max-width: 100%;
   margin-right: auto;
-  padding: 4px;
+  padding-block: 4px;
+  padding-inline-start: 10px;
   color: #deedea;
   font-size: 13px;
-  background: #192427;
+  background-color: #192427;
   border: 1px solid #344447;
   border-radius: 6px;
 }
@@ -510,6 +517,11 @@ dialog button:disabled,
   font-size: 12px;
   padding: 4px 7px;
   color: #a5b8b7;
+}
+@media (max-width: 360px) {
+  .trendTools button {
+    padding-inline: 3px;
+  }
 }
 .trendTools button[aria-pressed='true'] {
   background: #1c332d;
@@ -587,9 +599,9 @@ dialog button:disabled,
   font-size: 13px;
 }
 #qualityMode {
-  background: #20292c;
+  background-color: #20292c;
   border: 1px solid #37484a;
   color: #ceede0;
   border-radius: 7px;
-  padding: 6px 12px;
+  padding-block: 6px;
 }

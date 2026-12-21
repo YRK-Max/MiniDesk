@@ -139,8 +139,11 @@
   #fileScroll td {
     padding: 6px 3px;
   }
-  #filePanel button,
-  #filePanel select {
+  #filePanel button {
     padding: 6px 8px;
+  }
+  #filePanel select {
+    padding-block: 6px;
+    padding-inline-start: 8px;
   }
 }
