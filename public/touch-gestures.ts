@@ -4,7 +4,8 @@ import { $ } from './shared.js'
 export function gestures(
   t: Terminal,
   manage: (action: string, data?: object) => void,
-  note: (text: string) => void
+  note: (text: string) => void,
+  selectedText: () => string
 ) {
   const el = $('terminalViewport')
   let hold: ReturnType<typeof setTimeout> | undefined
@@ -32,7 +33,9 @@ export function gestures(
   }
   async function copy() {
     try {
-      await navigator.clipboard.writeText(t.getSelection())
+      const text = selectedText()
+      if (!text) return
+      await navigator.clipboard.writeText(text)
       note('已复制')
     } catch {
       note('无法复制，请允许浏览器使用剪贴板')

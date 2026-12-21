@@ -204,7 +204,7 @@ export function bindTouch(
     zoom.textContent = data.windows.some((w) => w.active && w.zoom) ? '恢复窗格' : '放大窗格'
     list.replaceChildren(...data.windows.map((w) => render(w, data.windows.length)))
   }
-  if (history) gestures(t, manage, note)
+  if (history) gestures(t, manage, note, history.selectedText)
   function reset() {
     release()
     latch(false)

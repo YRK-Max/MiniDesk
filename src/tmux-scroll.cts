@@ -1,6 +1,8 @@
 import type { IPty } from 'node-pty'
 import type { TerminalSocket, Backend } from './terminal.cts'
+export type PaneBounds = { left: number; top: number; right: number; bottom: number }
 export type PaneState = {
+  panes: PaneBounds[]
   pane: string
   history: number
   offset: number
@@ -27,8 +29,24 @@ const fields = [
   'pane_left',
   'pane_top',
   'pane_width',
+  'status-position',
+  'status',
+  'window_zoomed_flag',
 ]
-const format = fields.map((k) => '#{' + k + '}').join(':')
+// Expand the current window in the same client snapshot as the scroll position.
+const format =
+  fields.map((k) => '#{' + k + '}').join(':') +
+  ':#{P:#{pane_left}/#{pane_top}/#{pane_width}/#{pane_height};}'
+function bounds(layout: string, statusRows: number): PaneBounds[] {
+  return layout
+    .split(';')
+    .filter(Boolean)
+    .map((entry) => {
+      const [left, y, width, height] = entry.split('/').map(Number)
+      const top = y + statusRows
+      return { left, top, right: left + width, bottom: top + height }
+    })
+}
 
 // Resolve the pane from the PTY's tmux client. Never take a command target from the browser.
 function tmuxScroll(ws: TerminalSocket, pty: Pick<IPty, 'pid'>, { executable, socket }: Backend) {
@@ -42,9 +60,27 @@ function tmuxScroll(ws: TerminalSocket, pty: Pick<IPty, 'pid'>, { executable, so
     const list = await invoke('list-clients', '-F', format)
     const row = list.split('\n').find((line) => line.startsWith(pty.pid + ':'))
     if (!row) return
-    const [, pane, size, position, height, mode, alt, mouse, left, top, width] = row.split(':')
+    const [
+      ,
+      pane,
+      size,
+      position,
+      height,
+      mode,
+      alt,
+      mouse,
+      left,
+      top,
+      width,
+      statusPosition,
+      status,
+      zoomed,
+      layout,
+    ] = row.split(':')
     if (!/^%\d+$/.test(pane) || !Number(height)) return
+    const statusRows = statusPosition === 'top' ? (status === 'on' ? 1 : Number(status) || 0) : 0
     return {
+      panes: zoomed === '1' || !layout ? [] : bounds(layout, statusRows),
       pane,
       history: Number(size) || 0,
       offset: Number(position) || 0,

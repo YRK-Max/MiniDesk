@@ -759,3 +759,13 @@ body.browserOnly :is(#terminal, #divider, #chrome, #hideChrome, #full, footer) {
     display: none;
   }
 }
+
+/* xterm's DOM renderer paints selection on both the overlay and the glyphs. */
+#terminal .paneSelection .xterm-selection {
+  width: 100%;
+  height: 100% !important;
+  clip-path: var(--pane-clip);
+}
+#terminal .paneSelection .xterm-rows .xterm-decoration-top {
+  background-color: transparent !important;
+}

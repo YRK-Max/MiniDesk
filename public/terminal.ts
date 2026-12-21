@@ -14,6 +14,7 @@ let t: import('@xterm/xterm').Terminal,
   retry: Timer | undefined,
   notice: Timer | undefined,
   stopped = false
+const selectedText = () => historyBar?.selectedText() ?? t.getSelection()
 function note(text: string) {
   $('note').textContent = text
   clearTimeout(notice)
@@ -195,7 +196,7 @@ export function start(workspace: Workspace) {
   document.addEventListener('mouseup', async (e) => {
     if (!dragging || e.button !== 0) return
     dragging = false
-    const text = t.getSelection()
+    const text = selectedText()
     if (!text) return
     try {
       await navigator.clipboard.writeText(text)
@@ -240,7 +241,7 @@ export function start(workspace: Workspace) {
     if (e.ctrlKey && e.shiftKey && e.code === 'KeyC' && t.hasSelection()) {
       if (e.type === 'keydown')
         navigator.clipboard
-          .writeText(t.getSelection())
+          .writeText(selectedText())
           .then(() => note('已复制'))
           .catch(() => note('请使用浏览器复制菜单'))
       return false

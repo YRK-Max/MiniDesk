@@ -2,6 +2,7 @@ import type { Terminal } from '@xterm/xterm'
 import type { Scroll, PaneState } from '../src/tmux-scroll.cts'
 import type { Timer } from './shared.js'
 type Drag = { id: number; position: number; pane: string; app: boolean; grab: number }
+import { bindPaneSelection } from './pane-selection.js'
 import { $ } from './shared.js'
 
 export function bindHistory(
@@ -9,6 +10,7 @@ export function bindHistory(
   host: HTMLElement,
   send: (data: Omit<Scroll, 'type'>) => void
 ) {
+  const selection = bindPaneSelection(t, host, () => send({}))
   const rail = $('historyRail'),
     thumb = $('historyThumb')
   let state: PaneState | null = null,
@@ -40,6 +42,7 @@ export function bindHistory(
   }
   function update(value: PaneState) {
     state = value
+    selection.update(value.panes)
     rail.hidden = false
     if (drag && (drag.pane !== state.pane || (drag.app && !state.app))) finish()
     render()
@@ -195,6 +198,7 @@ export function bindHistory(
     cancelAnimationFrame(scheduled)
     scheduled = pending = 0
     state = null
+    selection.update([])
     drag = null
     clearInterval(repeat)
     clearTimeout(timer)
@@ -203,5 +207,5 @@ export function bindHistory(
     rail.hidden = true
     rail.classList.remove('dragging')
   }
-  return { update, refresh, reset, step }
+  return { update, refresh, reset, step, selectedText: selection.text }
 }

@@ -14,7 +14,7 @@ Click the host name for connection diagnostics and per-browser quality settings.
 
 On mobile, the keyboard button toggles text input. Hold an arrow to repeat it or tap Ctrl before a letter. Open the split icon beside the keyboard for shortcuts and tmux window management. Tap a pane in the preview to select it. Hold a window name or tap its menu to rename or close it. Closing a window can terminate its processes. The panel keeps the last window open.
 
-In a mobile tmux terminal, swipe vertically to scroll, swipe horizontally with two fingers to switch windows, tap a pane to select it, or double-tap to toggle zoom. Hold and drag to copy text on release if clipboard access is allowed.
+With split tmux panes, mouse and touch selections stay within the pane where the drag began. In a mobile tmux terminal, swipe vertically to scroll, swipe horizontally with two fingers to switch windows, tap a pane to select it, or double-tap to toggle zoom. Hold and drag to copy text on release if clipboard access is allowed.
 
 For a headless installation use the CLI wizard.
 
