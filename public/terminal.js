@@ -1,5 +1,5 @@
 import { bindHistory } from './history.js'
-import { $, post, socket, send } from './shared.js'
+import { $, socket, send } from './shared.js'
 let t,
   fit,
   conn,
@@ -11,29 +11,90 @@ function note(text) {
   clearTimeout(notice)
   notice = setTimeout(() => ($('note').textContent = ''), 4500)
 }
-const dimensions = () => send(conn, { type: 'resize', cols: t.cols, rows: t.rows })
-let device, historyBar
+let activeSession = '',
+  sessions
+const dimensions = () =>
+  send(conn, { type: 'resize', cols: t.cols, rows: t.rows, resume: activeSession })
+async function showSessions() {
+  try {
+    const { bindSessions } = await import('./sessions.js')
+    if (stopped || conn?.readyState !== 1) return note('请先连接终端')
+    sessions ??= bindSessions(t, (m) => send(conn, m))
+    sessions.open()
+  } catch {
+    note('会话管理加载失败，请刷新页面')
+  }
+}
+let device,
+  historyBar,
+  finder,
+  reconnecting = false,
+  failures = 0
+async function openSearch() {
+  try {
+    const { bindFind } = await import('./find.js')
+    if (stopped || conn?.readyState !== 1) return note('请先连接终端')
+    finder ??= bindFind(t, !!historyBar, (m) => send(conn, m))
+    finder.open()
+  } catch {
+    note('无法加载搜索，请刷新页面')
+  }
+}
+function retryNow() {
+  if (stopped || !reconnecting || document.hidden || !navigator.onLine) return
+  clearTimeout(retry)
+  reconnecting = false
+  connect()
+}
+function resume() {
+  if (reconnecting && !document.hidden) retryNow()
+}
 function connect() {
   if (stopped) return
   const status = $('status')
+  clearTimeout(retry)
+  status.onclick = null
   status.textContent = '正在连接…'
   status.className = ''
-  conn = socket('term')
+  const active = (conn = socket('term'))
+  const deadline = setTimeout(() => {
+    if (active.readyState === 0) active.close()
+  }, 12000)
   conn.binaryType = 'arraybuffer'
   conn.onopen = () => {
+    clearTimeout(deadline)
+    if (conn !== active || stopped) return active.close()
+    const resumed = failures > 0
+    failures = 0
     t.reset()
     fit.fit()
     dimensions()
     historyBar?.refresh()
     status.className = 'good'
     status.textContent = device
-    t.focus()
+    if (resumed) note(historyBar ? '终端已重新连接' : '已建立新的终端连接')
+    if (!resumed || document.activeElement === document.body) t.focus()
   }
   conn.onmessage = (e) => {
     if (typeof e.data === 'string') t.write(e.data)
-    else historyBar?.update(JSON.parse(new TextDecoder().decode(e.data)))
+    else {
+      const message = JSON.parse(new TextDecoder().decode(e.data))
+      if (message.type === 'found') finder?.show(message)
+      else if (message.type === 'sessions') {
+        if (message.items) {
+          activeSession = message.items.find((i) => i.id === message.current)?.name || ''
+          historyBar?.reset()
+          historyBar?.refresh()
+        }
+        sessions?.show(message)
+      } else historyBar?.update(message)
+    }
   }
-  conn.onclose = async (e) => {
+  conn.onclose = (e) => {
+    clearTimeout(deadline)
+    if (conn !== active) return
+    if ($('sessionPanel').open) $('sessionPanel').close()
+    finder?.reset()
     historyBar?.reset()
     if (stopped) return
     status.className = ''
@@ -42,6 +103,7 @@ function connect() {
       return location.reload()
     }
     if (e.code === 4000) {
+      activeSession = ''
       status.textContent = '终端连接已结束，点击重连'
       status.onclick = () => {
         status.onclick = null
@@ -49,11 +111,17 @@ function connect() {
       }
       return
     }
-    status.textContent = '连接断开，正在重试'
-    try {
-      if ((await post('check')).status === 403) return location.reload()
-    } catch {}
-    retry = setTimeout(connect, 2500)
+    failures++
+    reconnecting = true
+    status.textContent = navigator.onLine ? '连接断开，点击重试' : '网络离线'
+    status.onclick = retryNow
+    const delay = Math.min(15000, 750 * 2 ** Math.min(5, failures - 1))
+    retry = setTimeout(retryNow, delay)
+    fetch('check', { method: 'POST', signal: AbortSignal.timeout(5000) })
+      .then((r) => {
+        if (r.status === 403 && active === conn && !stopped) location.reload()
+      })
+      .catch(() => {})
   }
 }
 export function updateDisplay(workspace) {
@@ -65,7 +133,7 @@ export function updateDisplay(workspace) {
   const status = $('status')
   if (!workspace.terminal) status.className = 'good'
   if (status.classList.contains('good')) status.textContent = device
-  status.title = device
+  status.title = device + ' · 点击查看连接质量'
   if (t && t.options.fontSize !== workspace.fontSize) {
     t.options.fontSize = workspace.fontSize
     fit.fit()
@@ -122,6 +190,10 @@ export function start(workspace) {
   t.open(host)
   if (workspace.terminalName === 'tmux')
     historyBar = bindHistory(t, host, (data) => send(conn, { type: 'scroll', ...data }))
+  $('manageSessions').onclick = showSessions
+  $('findTerminal').onclick = openSearch
+  window.addEventListener('online', resume)
+  document.addEventListener('visibilitychange', resume)
   bindPaneLines(host)
   fit.fit()
   // xterm caches fallback glyph widths, even after a new CJK or icon
@@ -157,6 +229,24 @@ export function start(workspace) {
   // Let the browser commit the text but skip xterm's second keypress path.
   let imeKey = false
   t.attachCustomKeyEventHandler((e) => {
+    if (!e.isComposing && e.type === 'keydown') {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === 'KeyF') {
+        e.preventDefault()
+        if (!e.repeat) openSearch()
+        return false
+      }
+      if (
+        e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        ['PageUp', 'PageDown', 'Home', 'End'].includes(e.key) &&
+        historyBar?.step(e.key)
+      ) {
+        e.preventDefault()
+        return false
+      }
+    }
     if (e.type === 'keydown') imeKey = e.keyCode === 229 || e.isComposing
     if (e.type === 'keypress' && (imeKey || e.isComposing)) return false
     if (e.type === 'keyup') imeKey = false
@@ -205,6 +295,9 @@ export function focus() {
 }
 export function stop() {
   stopped = true
+  window.removeEventListener('online', resume)
+  document.removeEventListener('visibilitychange', resume)
+  finder?.reset()
   clearTimeout(retry)
   historyBar?.reset()
   conn?.close()

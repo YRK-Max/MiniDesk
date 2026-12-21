@@ -26,6 +26,17 @@ function createService({
   const metrics = createMetrics()
   const auth = createAuth({
     ...security,
+    connection(session) {
+      const clients = [...ws.clients].filter((c) => c.session === session && c.readyState === 1)
+      const view = clients.find((c) => c.previewReady)
+      const { fps, kbps, ackMs } = metrics.snapshot([], false, false)
+      return {
+        mode: session.edge?.mode ?? (secure ? 'proxy' : 'local'),
+        verified: session.edge ? session.edge.source.verified() : secure ? source.verified() : null,
+        terminal: clients.some((c) => c.route === '/desk/term'),
+        preview: view ? { fps, kbps, ackMs, profile: view.profile() } : null,
+      }
+    },
     readMetrics: (long) => metrics.snapshot(ws.clients, long),
     localPort: url.port,
     remote,
@@ -125,11 +136,14 @@ function createService({
       }
       if (m?.type !== 'chrome') return socket.close(1008)
       socket.off('message', startBrowser)
+      const frames = stream(socket, metrics, m.protocol === 2)
+      frames.setQuality(m.quality)
+      socket.profile = frames.quality
       socket.previewReady = true
       socket.send(serviceList())
       startChannel(
         socket,
-        () => browser.attach(socket, { width: m.width, height: m.height }, stream(socket, metrics)),
+        () => browser.attach(socket, { width: m.width, height: m.height }, frames),
         4010
       )
     })

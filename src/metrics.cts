@@ -68,7 +68,11 @@ function createMetrics(read = readProcess) {
     }
     return points.reverse()
   }
-  function snapshot(clients: Iterable<{ readyState: number; route: string }>, long = false) {
+  function snapshot(
+    clients: Iterable<{ readyState: number; route: string }>,
+    long = false,
+    includeTrend = true
+  ) {
     let terminals = 0,
       views = 0
     for (const c of clients) {
@@ -80,7 +84,7 @@ function createMetrics(read = readProcess) {
       terminals,
       views,
       ...summarize(history.slice(-5)),
-      trend: trend(long),
+      trend: includeTrend ? trend(long) : [],
       errors: { ...errors },
     }
   }

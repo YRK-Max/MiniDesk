@@ -8,12 +8,16 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
   const origin = 'http://127.0.0.1:29584',
     password = 'temporary-passwordA1!',
     keys = []
+  let current,
+    connections = 0
   const app = createService({
     origin,
     deviceName: 'Mac mini',
     security: await fixture(password),
     browser: { async shutdown() {} },
     terminal(ws) {
+      current = ws
+      connections++
       ws.on('message', (raw) => {
         const msg = JSON.parse(raw)
         if (msg.type === 'input') keys.push(msg.text)
@@ -44,6 +48,23 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
   await page.waitForFunction(() =>
     document.querySelector('.xterm-rows > div:last-child')?.textContent.includes('Last line')
   )
+  await page.click('#status')
+  await page.waitForFunction(() =>
+    document.getElementById('networkRows').textContent.includes('本机直连')
+  )
+  assert.match(await page.textContent('#networkHealth'), /ms/)
+  await page.selectOption('#qualityMode', 'clear')
+  assert.equal(await page.evaluate(() => localStorage.getItem('minidesk.quality')), 'clear')
+  if (process.env.MD_SCREENSHOTS)
+    await page
+      .locator('#diagnosis')
+      .screenshot({ path: process.env.MD_SCREENSHOTS + '/connection.png' })
+  await page.click('#closeDiagnosis')
+  current.terminate()
+  await page.waitForFunction(() => !document.querySelector('#status').classList.contains('good'))
+  await page.waitForSelector('#status.good')
+  assert.equal(connections, 2)
+  await page.click('#terminalViewport')
   await page.keyboard.down('Shift')
   for (const key of ['KeyA', 'KeyA', 'Digit1', 'Semicolon', 'Slash', 'KeyZ'])
     await page.keyboard.press(key)

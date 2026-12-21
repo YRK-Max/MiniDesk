@@ -18,6 +18,28 @@ function expired() {
   closeView()
   location.reload()
 }
+const badge = $('status')
+function latency(ms) {
+  badge.dataset.rtt = Math.round(ms) + ' ms'
+  badge.dataset.health = ms < 120 ? 'good' : ms < 300 ? 'fair' : 'slow'
+}
+let diagnostics
+badge.addEventListener('click', async () => {
+  if (!badge.classList.contains('good') || !active) return
+  try {
+    const { bindDiagnostics } = await import('./diagnostics.js')
+    diagnostics ??= bindDiagnostics(latency, expired)
+    if (active) diagnostics()
+  } catch {
+    badge.title = '诊断模块未能加载，请刷新页面。'
+  }
+})
+badge.onkeydown = (e) => {
+  if (['Enter', ' '].includes(e.key)) {
+    e.preventDefault()
+    badge.click()
+  }
+}
 let current
 function applySettings({ remaining, workspace }) {
   if (!active || (workspace.revision || 0) < (current.revision || 0)) return
@@ -34,10 +56,12 @@ async function validate(path = 'check') {
   if (!active || checking) return
   checking = true
   try {
+    const started = performance.now()
     const r = await post(path)
     if (r.status === 403) return expired()
     if (!r.ok) throw Error()
     applySettings(await r.json())
+    if (!document.hidden) latency(performance.now() - started)
     if (active && !document.hidden) cover(false)
   } catch {
     if (Date.now() >= deadline) cover(true)
@@ -56,6 +80,7 @@ function begin({ remaining, workspace }) {
   $('manageFolders').hidden = !workspace.settings
   current = workspace
   start(workspace)
+  if (!document.hidden) void validate()
   cover(document.hidden)
 }
 // Only actual input extends a session. Server output, tab focus and pings do not.

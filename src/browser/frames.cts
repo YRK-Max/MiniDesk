@@ -10,17 +10,16 @@ type FrameSocket = {
 const { Worker: Thread }: typeof import('node:worker_threads') = require('node:worker_threads')
 const { adaptiveQuality }: import('./quality.cts').API = require('./quality.cts')
 
-function stream(socket: FrameSocket, metrics: Metrics) {
+function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
+  const inFlight: { id: number; stamp: number; timer: NodeJS.Timeout }[] = []
   const quality = adaptiveQuality()
   let worker: EncoderWorker | undefined,
     pending: Job | null = null
   let latest: Buffer | null = null,
     restore = false,
-    waiting = false,
     stopped = false
   let serial = 0,
     epoch = 0,
-    stamp = 0,
     lastMotion = -Infinity,
     lastCapture = -Infinity,
     nextStart = 0
@@ -38,6 +37,8 @@ function stream(socket: FrameSocket, metrics: Metrics) {
     if (stopped) return
     stopped = true
     cancelQueue()
+    for (const f of inFlight) clearTimeout(f.timer)
+    inFlight.length = 0
     clearTimeout(timeout)
     pending = null
     void worker?.terminate()
@@ -57,7 +58,15 @@ function stream(socket: FrameSocket, metrics: Metrics) {
     return thread
   }
   function flush() {
-    if (stopped || pending || waiting || !latest || pace || socket.readyState !== 1) return
+    if (
+      stopped ||
+      pending ||
+      inFlight.length >= (modern ? quality.capacity() : 1) ||
+      !latest ||
+      pace ||
+      socket.readyState !== 1
+    )
+      return
     const now = performance.now()
     if (nextStart > now) {
       pace = setTimeout(
@@ -73,6 +82,7 @@ function stream(socket: FrameSocket, metrics: Metrics) {
     nextStart = now + 1000 / profile.fps
     pending = {
       src: latest,
+      modern,
       serial: (serial + 1) >>> 0,
       epoch,
       profile,
@@ -98,19 +108,19 @@ function stream(socket: FrameSocket, metrics: Metrics) {
     if (socket.readyState !== 1) return finish()
     if (packet) {
       serial = job.serial
-      stamp = performance.now()
-      waiting = true
+      const stamp = performance.now()
       try {
         socket.send(Buffer.from(packet.buffer, packet.byteOffset, packet.byteLength))
       } catch {
         return fail()
       }
       metrics.sent(packet.length)
-      timeout = setTimeout(() => {
+      const timer = setTimeout(() => {
         metrics.failure('timeout')
         finish()
         socket.close(4002)
       }, 15000)
+      inFlight.push({ id: serial, stamp, timer })
     }
     if (dirty && !latest) {
       quiet = setTimeout(() => {
@@ -123,6 +133,8 @@ function stream(socket: FrameSocket, metrics: Metrics) {
     flush()
   }
   return {
+    quality: quality.current,
+    setQuality: quality.set,
     startupFailed() {
       metrics.failure('channel')
     },
@@ -147,12 +159,13 @@ function stream(socket: FrameSocket, metrics: Metrics) {
       lastMotion = performance.now()
     },
     ack(id: number) {
-      if (stopped || !waiting || id !== serial) return
-      const ms = performance.now() - stamp
+      const first = inFlight[0]
+      if (stopped || !first || id !== first.id) return
+      inFlight.shift()
+      clearTimeout(first.timer)
+      const ms = performance.now() - first.stamp
       metrics.acknowledged(ms)
       quality.observe(ms)
-      clearTimeout(timeout)
-      waiting = false
       flush()
     },
   }

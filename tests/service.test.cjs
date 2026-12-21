@@ -65,6 +65,9 @@ test('origin, login, single sign-on and logout', async (t) => {
     })
   })
   assert.equal(JSON.parse(messages[0]).type, 'services')
+  const connection = await (await post('connection')).json()
+  assert.equal(connection.mode, 'local')
+  assert.equal(connection.preview.profile.fps, 20)
   const closed = once(ws, 'close')
   const broken = new WebSocket(origin.replace('http', 'ws') + '/desk/term', {
     origin,

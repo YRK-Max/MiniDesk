@@ -106,13 +106,13 @@ test('adaptive quality degrades under congestion and recovers without boundary o
   const q = adaptiveQuality()
   const normal = q.current()
   for (const ms of [80, 92, 78, 91, 89]) q.observe(ms)
-  assert.equal(q.current(), normal)
+  assert.deepEqual(q.current(), normal)
   for (let i = 0; i < 6; i++) q.observe(300)
   const slow = q.current()
   assert.equal(slow.fps, 5)
   assert.ok(slow.scale < normal.scale && slow.quality < normal.quality)
   q.observe(10)
-  assert.equal(q.current(), slow)
+  assert.deepEqual(q.current(), slow)
   for (let i = 0; i < 30; i++) q.observe(12)
   assert.equal(q.current().fps, 30)
   assert.ok(q.current().scale > normal.scale && q.current().quality > normal.quality)
@@ -141,14 +141,14 @@ test('time series are bounded and use real elapsed time without inventing acknow
   m.sample()
   assert.equal(m.snapshot([], true).trend.length, 1)
 })
-function pipeline(t) {
+function pipeline(t, modern = false) {
   const socket = new EventEmitter()
   socket.readyState = 1
   socket.send = (packet) => socket.emit('packet', packet)
   socket.close = (code) => socket.emit('close', code)
   t.after(() => socket.close())
   const metrics = createMetrics()
-  const frames = stream(socket, metrics)
+  const frames = stream(socket, metrics, modern)
   const next = () =>
     once(socket, 'packet', { signal: AbortSignal.timeout(4000) }).then(([packet]) => packet)
   return { frames, metrics, socket, next }
@@ -208,4 +208,62 @@ test('duplicate Chrome captures cannot indefinitely postpone a clear frame', asy
   const result = await encode(job)
   assert.equal(result.dirty, false)
   assert.equal((await sharp(result.packet.subarray(16)).metadata()).width, 160)
+})
+test('a negotiated stream limits outstanding frames and enforces ACK order', async (t) => {
+  const { frames, next, socket } = pipeline(t, true)
+  const received = []
+  socket.on('packet', (p) => received.push(p.readUInt32BE()))
+  for (const color of ['red', 'green', 'blue']) {
+    const sent = next()
+    frames.push(await image(100, color))
+    await sent
+  }
+  assert.deepEqual(received, [1, 2, 3])
+  frames.push(await image(100, 'purple'))
+  frames.ack(2)
+  await new Promise((resolve) => setTimeout(resolve, 125))
+  assert.equal(received.length, 3)
+  const fourth = next()
+  frames.ack(1)
+  frames.ack(2)
+  frames.ack(3)
+  assert.equal((await fourth).readUInt32BE(), 4)
+  frames.setQuality('clear')
+  assert.equal(frames.quality().scale, 1)
+  frames.setQuality('smooth')
+  assert.ok(frames.quality().scale < 0.88)
+  frames.setQuality('save')
+  assert.equal(frames.quality().fps, 5)
+  frames.setQuality('invalid')
+  assert.equal(frames.quality().mode, 'save')
+})
+test('distant changes share one ACK, with validated bounds and a legacy fallback', async () => {
+  const { unpackFrame } = require('../public/frame-codec.mjs')
+  const { createEncoder } = require('../src/browser/encoder.cts')
+  const width = 800,
+    height = 512,
+    raw = { width, height, channels: 3 }
+  const pixels = Buffer.alloc(width * height * 3)
+  const profile = require('../src/browser/quality.cts').adaptiveQuality().current()
+  const before = await sharp(pixels, { raw }).png().toBuffer()
+  pixels[0] = 255
+  pixels[pixels.length - 1] = 255
+  const after = await sharp(pixels, { raw }).png().toBuffer()
+  for (const modern of [true, false]) {
+    const encode = createEncoder()
+    await encode({ src: before, epoch: 1, serial: 1, profile, modern })
+    const { packet } = await encode({ src: after, epoch: 1, serial: 2, profile, modern })
+    const patches = unpackFrame(packet.buffer)
+    assert.equal(patches.length, modern ? 2 : 1)
+    const rects = patches.map(decodeHeader)
+    assert.equal(rects[0].x, 0)
+    assert.equal(rects.at(-1).x + rects.at(-1).width, width)
+    assert.ok(rects.every((r) => r.id === 2))
+    if (modern) {
+      assert.ok(rects.every((r) => r.width <= 128 && r.height <= 64))
+      assert.throws(() => unpackFrame(packet.buffer.slice(0, -1)), RangeError)
+      packet[15] = 99
+      assert.throws(() => unpackFrame(packet.buffer), RangeError)
+    }
+  }
 })

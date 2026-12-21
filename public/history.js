@@ -99,27 +99,85 @@ export function bindHistory(t, host, send) {
   rail.onpointercancel = finish
   rail.onpointerup = finish
   window.addEventListener('blur', finish)
-  rail.onkeydown = (e) => {
-    if (!state) return
-    const step = {
+  function scrollLines(amount) {
+    state.offset = Math.min(state.history, Math.max(0, state.offset + amount))
+    send({ pane: state.pane, fraction: 1 - state.offset / state.history })
+    render()
+  }
+  function step(key) {
+    if (!state || state.app || !state.history) return false
+    const amount = {
       ArrowUp: 1,
       ArrowDown: -1,
-      PageUp: state.rows,
-      PageDown: -state.rows,
+      PageUp: state.rows - 1,
+      PageDown: 1 - state.rows,
       Home: state.history,
       End: -state.history,
-    }[e.key]
-    if (!Number.isFinite(step)) return
-    e.preventDefault()
-    send({ pane: state.pane, fraction: clamp(1 - (state.offset + step) / (state.history || 1)) })
+    }[key]
+    if (!Number.isFinite(amount)) return false
+    scrollLines(amount)
+    return true
+  }
+  rail.onkeydown = (e) => {
+    if (step(e.key)) e.preventDefault()
   }
   rail.onpointerenter = () => send({})
-  host.addEventListener('wheel', refresh, { passive: true })
+  // Preserve application mouse reporting. Accumulate high precision trackpad
+  // deltas and issue a single seek per animation frame for shell history.
+  let pending = 0,
+    scheduled,
+    activePane
+  host.addEventListener(
+    'wheel',
+    (e) => {
+      refresh()
+      if (
+        !state?.history ||
+        state.app ||
+        state.alternate ||
+        drag ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.metaKey ||
+        !e.deltaY
+      )
+        return
+      if (state.mode && state.mode !== 'copy-mode') return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (activePane !== state.pane) {
+        activePane = state.pane
+        pending = 0
+      }
+      const unit =
+        e.deltaMode === 1
+          ? 1
+          : e.deltaMode === 2
+            ? state.rows
+            : 1 / Math.max(1, host.clientHeight / t.rows)
+      pending -= e.deltaY * unit
+      if (!scheduled)
+        scheduled = requestAnimationFrame(() => {
+          scheduled = 0
+          if (!state || activePane !== state.pane || state.app || state.alternate || drag) {
+            pending = 0
+            return
+          }
+          const lines = Math.trunc(pending)
+          pending -= lines
+          if (lines && state.history) scrollLines(lines)
+        })
+    },
+    { passive: false, capture: true }
+  )
   t.onResize(refresh)
   t.onKey(refresh)
   host.addEventListener('mouseup', refresh)
   new ResizeObserver(render).observe(rail)
   function reset() {
+    cancelAnimationFrame(scheduled)
+    scheduled = pending = 0
     state = null
     drag = null
     clearInterval(repeat)
@@ -129,5 +187,5 @@ export function bindHistory(t, host, send) {
     rail.hidden = true
     rail.classList.remove('dragging')
   }
-  return { update, refresh, reset }
+  return { update, refresh, reset, step }
 }

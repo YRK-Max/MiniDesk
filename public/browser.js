@@ -5,6 +5,17 @@ import { bindNavigation } from './navigation.js'
 import { bindTransfers } from './transfers.js'
 import { drawFrame } from './screen.js'
 let view, toastTimer, resizeTimer
+const qualityPicker = $('qualityMode')
+try {
+  const saved = localStorage.getItem('minidesk.quality')
+  if (['auto', 'clear', 'smooth', 'save'].includes(saved)) qualityPicker.value = saved
+} catch {}
+qualityPicker.onchange = () => {
+  try {
+    localStorage.setItem('minidesk.quality', qualityPicker.value)
+  } catch {}
+  chromeSend('quality', { mode: qualityPicker.value })
+}
 const screenEl = $('screen'),
   pane = q('aside'),
   divider = $('divider'),
@@ -32,21 +43,26 @@ function openView() {
     opened = true
     openChrome()
   }
-  v.onmessage = async (e) => {
+  // Patches depend on prior frames. Decode complete frames in WebSocket order.
+  let drawing = Promise.resolve()
+  v.onmessage = (e) => {
     if (view !== v) return
     if (typeof e.data === 'string') return chromeMessage(JSON.parse(e.data))
-    try {
-      const id = await drawFrame(screenEl, e.data, () => view === v)
-      if (id === undefined) return
-      $('msg').hidden = true
-      screenEl.hidden = false
-      if (!loaded) chromeSend('resize', dimensionsChrome())
-      loaded = true
-      send(v, { type: 'ack', id })
-    } catch (err) {
-      failure = '画面解码失败（' + err.name + '）'
-      v.close()
-    }
+    drawing = drawing.then(async () => {
+      if (view !== v || failure) return
+      try {
+        const id = await drawFrame(screenEl, e.data, () => view === v)
+        if (id === undefined) return
+        $('msg').hidden = true
+        screenEl.hidden = false
+        if (!loaded) chromeSend('resize', dimensionsChrome())
+        loaded = true
+        send(v, { type: 'ack', id })
+      } catch (err) {
+        failure = '画面解码失败（' + err.name + '）'
+        v.close()
+      }
+    })
   }
   v.onclose = (e) => {
     if (view !== v) return
@@ -149,7 +165,7 @@ function dimensionsChrome() {
   return { width: stage.clientWidth, height: stage.clientHeight }
 }
 function openChrome() {
-  chromeSend('chrome', { ...dimensionsChrome() })
+  chromeSend('chrome', { ...dimensionsChrome(), protocol: 2, quality: qualityPicker.value })
 }
 new ResizeObserver(() => {
   clearTimeout(resizeTimer)

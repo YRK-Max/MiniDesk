@@ -4,7 +4,7 @@ const os = require('node:os')
 const pty = require('node-pty')
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.floor(Number(v) || 0)))
 function terminal(c, backend) {
-  let p, scroll
+  let p, scroll, sessions
   c.on('message', (raw) => {
     if (c.readyState !== 1) return
     try {
@@ -25,7 +25,11 @@ function terminal(c, backend) {
           backend.executable,
           windows
             ? ['-NoLogo']
-            : ['-L', backend.socket, 'new-session', '-A', '-s', backend.session],
+            : [
+                '-L',
+                backend.socket,
+                ...require('./tmux-sessions').attach(backend.session, m.resume),
+              ],
           {
             cols,
             rows,
@@ -34,7 +38,10 @@ function terminal(c, backend) {
             name: 'xterm-256color',
           }
         )
-        if (!windows) scroll = require('./tmux-scroll').tmuxScroll(c, p, backend)
+        if (!windows) {
+          scroll = require('./tmux-scroll').tmuxScroll(c, p, backend)
+          sessions = require('./tmux-sessions').sessions(c, p, backend)
+        }
         p.onData((chunk) => {
           if (c.bufferedAmount > 4000000) c.terminate()
           else if (c.readyState === 1) c.send(redact(chunk))
@@ -43,7 +50,8 @@ function terminal(c, backend) {
           p = null
           c.close(4000)
         })
-      } else if (m.type === 'scroll') scroll?.(m)
+      } else if (m.type === 'sessions') void sessions?.(m)
+      else if (m.type === 'scroll' || m.type === 'find') scroll?.(m)
       else if (m.type === 'input' && typeof m.text === 'string') p?.write(m.text)
     } catch {
       c.close(1011)

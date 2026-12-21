@@ -7,7 +7,7 @@ function edge(config, server, probeOnly = false) {
   const { origin, ingress } = config,
     host = new URL(origin).host
   const source = createSource(true)
-  const entry = { origin, source, active: true }
+  const entry = { origin, source, mode: config.mode, active: true }
   const probes = new WebSocketServer({ noServer: true, maxPayload: 128 })
   let challenge, answer, inProgress, controller
   const listener = http.createServer((req, res) => {

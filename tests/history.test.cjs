@@ -37,10 +37,14 @@ test(
     await new Promise((resolve) => listener.close(resolve))
     const origin = 'http://127.0.0.1:' + port,
       password = 'Temporary1!'
+    let client
     const app = createService({
       origin,
       security: await fixture(password),
-      terminal: (ws) => terminal(ws, { executable, socket, session }),
+      terminal: (ws) => {
+        client = ws
+        terminal(ws, { executable, socket, session })
+      },
     })
     app.server.listen(port, '127.0.0.1')
     await once(app.server, 'listening')
@@ -58,6 +62,29 @@ test(
     const thumb = page.locator('#historyThumb'),
       rail = page.locator('#historyRail')
     await thumb.waitFor()
+    await page.click('#manageSessions')
+    await page.waitForSelector('#sessionList button')
+    await page.fill('#sessionName', 'lab')
+    await page.click('#saveSession')
+    await page.waitForSelector('#sessionPanel', { state: 'hidden' })
+    await page.click('#manageSessions')
+    await page.getByText('重命名', { exact: true }).click()
+    await page.fill('#sessionName', 'lab2')
+    await page.click('#saveSession')
+    await page.getByText('lab2 · 当前').waitFor()
+    await page.click('#closeSessions')
+    client.terminate()
+    await page.waitForSelector('#status:not(.good)')
+    await page.waitForSelector('#status.good')
+    await thumb.waitFor()
+    assert.equal(tmux('list-clients', '-F', '#{session_name}'), 'demo--desk--lab2')
+    await page.click('#manageSessions')
+    await page.getByText('主会话', { exact: true }).click()
+    await page.waitForSelector('#sessionPanel', { state: 'hidden' })
+    await thumb.waitFor()
+    await page.waitForFunction(() =>
+      document.querySelector('#historyRail').title.includes('拖动查看')
+    )
     const box = await rail.boundingBox()
     async function drag(fraction, ready) {
       const handle = await thumb.boundingBox()
@@ -71,6 +98,31 @@ test(
     }
     const state = () =>
       tmux('display-message', '-p', '#{history_size}:#{scroll_position}:#{pane_mode}').split(':')
+    await page.hover('#terminalViewport')
+    await page.mouse.wheel(0, -440)
+    await page.waitForFunction(
+      () => Number(document.querySelector('#historyRail').getAttribute('aria-valuenow')) < 100
+    )
+    await page.keyboard.press('Shift+End')
+    await page.waitForFunction(
+      () => document.querySelector('#historyRail').getAttribute('aria-valuenow') === '100'
+    )
+    await page.keyboard.press('Control+Shift+f')
+    await page.fill('#findText', '123')
+    await page.press('#findText', 'Enter')
+    await page.locator('#findResults button').filter({ hasText: '123' }).click()
+    await page.waitForFunction(
+      () => Number(document.getElementById('historyRail').getAttribute('aria-valuenow')) < 50
+    )
+    await page.waitForFunction(() =>
+      document.querySelector('.xterm-rows').textContent.includes('123')
+    )
+    await page.keyboard.press('Shift+End')
+    await page.waitForFunction(
+      () => document.getElementById('historyRail').getAttribute('aria-valuenow') === '100'
+    )
+    await page.waitForTimeout(200)
+    assert.equal(state()[2], '')
     await drag(0, () => {
       const [size, pos, mode] = state()
       return mode === 'copy-mode' && pos === size

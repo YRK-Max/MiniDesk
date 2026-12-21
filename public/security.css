@@ -533,3 +533,161 @@ dialog button:disabled,
   color: #98efc6;
   text-align: center;
 }
+#status {
+  cursor: pointer;
+}
+#status.good[data-health='fair']::before {
+  background: #ecc47b;
+  box-shadow: none;
+}
+#status.good[data-health='slow']::before {
+  background: #ff947f;
+  box-shadow: none;
+}
+@media (min-width: 701px) {
+  #status.good[data-rtt]::after {
+    content: attr(data-rtt);
+    color: #a6bbb7;
+    margin-left: 10px;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+  }
+}
+#diagnosis {
+  width: min(368px, 94vw);
+  padding: 20px;
+}
+#networkHealth {
+  font-size: 19px;
+  color: #91eac0;
+  font-weight: 600;
+  margin: 16px 0;
+}
+#networkRows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  font-size: 13px;
+}
+#networkRows dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#networkRows dt,
+#diagnosis small {
+  color: #a4b9b7;
+  font-size: 12px;
+}
+#findTerminal {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+#findTerminal:hover {
+  color: #98efc6;
+}
+#findPanel {
+  width: min(590px, 95vw);
+  max-height: 80vh;
+  padding: 18px;
+}
+#findForm {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+#findForm input {
+  flex: 1;
+  min-width: 0;
+}
+#findResults {
+  display: grid;
+  gap: 4px;
+  max-height: 51vh;
+  overflow: auto;
+}
+#findResults button {
+  text-align: left;
+  font:
+    13px/1.5 'JetBrainsMono NF',
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 7px 10px;
+}
+#findCount {
+  color: #a3b9b6;
+  font-size: 13px;
+}
+#findForm {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+#findForm input {
+  margin: 0;
+}
+#sessionPanel {
+  width: min(530px, 95vw);
+  padding: 18px;
+}
+#sessionForm {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  display: flex;
+  gap: 6px;
+  margin: 14px 0;
+}
+#sessionName {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+}
+#sessionList {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+  overflow: auto;
+  max-height: 50vh;
+}
+#sessionList div {
+  display: flex;
+  gap: 8px;
+}
+#sessionList button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#sessionList button:disabled {
+  color: #a7efca;
+  opacity: 1;
+}
+#manageSessions {
+  font-size: 12px;
+  color: #a5f1cd;
+  background: none;
+  padding: 2px 6px;
+}
+#qualityLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 15px 0;
+  font-size: 13px;
+}
+#qualityMode {
+  background: #20292c;
+  border: 1px solid #37484a;
+  color: #ceede0;
+  border-radius: 7px;
+  padding: 6px 12px;
+}

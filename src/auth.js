@@ -11,6 +11,7 @@ function createAuth({
   workspace,
   preferences,
   readMetrics,
+  connection,
   remote,
   idleMs = 900000,
   ttlMs = 8 * 3600000,
@@ -188,6 +189,7 @@ function createAuth({
     const action = req.url.slice('/desk/'.length)
     if (action === 'login') return protectedAction(req, res, s, client, action)
     if (!s) return respond(res, 403)
+    if (action === 'connection' && connection) return respond(res, 200, connection(s))
     if (remote && s.edge && action === 'remote-summary') {
       const { config, phase, check, checking } = remote.status()
       if (!config || !s.edge.active) return respond(res, 403)

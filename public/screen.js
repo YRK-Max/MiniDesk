@@ -1,4 +1,4 @@
-import { decodeHeader, HEADER_BYTES } from './frame-codec.mjs'
+import { decodeHeader, HEADER_BYTES, unpackFrame } from './frame-codec.mjs'
 /** @param {Blob} blob */
 async function decodeFrame(blob) {
   try {
@@ -18,21 +18,31 @@ async function decodeFrame(blob) {
 
 /** @param {HTMLCanvasElement} screenEl @param {ArrayBuffer} data @param {()=>boolean} active */
 export async function drawFrame(screenEl, data, active) {
-  const { id, w, h, x, y, width, height } = decodeHeader(data)
-  const img = await decodeFrame(
-    new Blob([new Uint8Array(data, HEADER_BYTES)], { type: 'image/webp' })
-  )
+  const parts = unpackFrame(data)
+  const patches = []
   try {
-    if (!active()) return
+    for (const part of parts) {
+      const header = decodeHeader(part)
+      const img = await decodeFrame(
+        new Blob([new Uint8Array(part, HEADER_BYTES)], { type: 'image/webp' })
+      )
+      patches.push({ header, img })
+      if (!active()) return
+    }
+    const { id, w, h } = patches[0].header
     if (screenEl.width !== w || screenEl.height !== h) {
       screenEl.width = w
       screenEl.height = h
     }
     const context = screenEl.getContext('2d')
     if (!context) throw Error('Canvas unavailable')
-    context.drawImage(img, x, y, width, height)
+    for (const {
+      header: { x, y, width, height },
+      img,
+    } of patches)
+      context.drawImage(img, x, y, width, height)
     return id
   } finally {
-    if ('close' in img) img.close()
+    for (const { img } of patches) if ('close' in img) img.close()
   }
 }

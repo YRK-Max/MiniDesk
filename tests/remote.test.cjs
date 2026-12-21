@@ -111,6 +111,13 @@ test('local password protects the ingress, cookies and controls stay isolated', 
   assert.match(raw, /^__Host-minidesk=.*Secure/)
   const session = raw.split(';')[0]
   assert.equal((await edge('check', session)).statusCode, 200)
+  assert.equal((await edge('connection')).statusCode, 403)
+  assert.deepEqual(JSON.parse((await edge('connection', session)).body), {
+    mode: 'proxy',
+    terminal: false,
+    verified: false,
+    preview: null,
+  })
   const summary = JSON.parse((await edge('remote-summary', session)).body)
   assert.equal(summary.readOnly, true)
   assert.deepEqual(summary.config, { mode: 'proxy', origin: base.origin })

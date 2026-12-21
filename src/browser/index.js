@@ -335,6 +335,7 @@ function createBrowser(profile, options) {
         return socket.close(1008)
       }
       if (!m || typeof m.type !== 'string') return
+      if (m.type === 'quality') return frames.setQuality(m.mode)
       if (m.type === 'ack') return frames.ack(m.id)
       queue = queue.then(() => handle(m)).catch(() => warn('该操作未完成，请重试'))
     })

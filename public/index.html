@@ -59,12 +59,74 @@
         <use href="#wordmark" />
       </svg>
     </strong>
-    <span id="status" role="status">连接中</span>
+    <span id="status" role="button" tabindex="0" aria-haspopup="dialog">连接中</span>
     <button id="chrome">浏览器</button>
     <button id="files">文件</button>
     <button id="security">设置</button>
     <button id="logout">退出</button>
   </header>
+  <dialog id="diagnosis" aria-labelledby="networkTitle">
+    <div class="securityHead">
+      <h3 id="networkTitle">连接质量</h3>
+      <button id="closeDiagnosis">关闭</button>
+    </div>
+    <p id="networkHealth" role="status">检测中…</p>
+    <dl id="networkRows"></dl>
+    <label id="qualityLabel">
+      浏览器画质
+      <select id="qualityMode">
+        <option value="auto">自动</option>
+        <option value="clear">清晰优先</option>
+        <option value="smooth">流畅优先</option>
+        <option value="save">省流模式</option>
+      </select>
+    </label>
+    <small>
+      请求往返包含服务处理时间。画面数据取最近 5
+      次采样，静止时帧率可为零。动态画质会随连接情况调整。
+    </small>
+  </dialog>
+  <dialog id="sessionPanel" aria-labelledby="sessionTitle">
+    <div class="securityHead">
+      <h3 id="sessionTitle">终端会话</h3>
+      <button id="closeSessions">关闭</button>
+    </div>
+    <div id="sessionList"></div>
+    <form id="sessionForm">
+      <input
+        id="sessionName"
+        aria-label="会话名称"
+        maxlength="32"
+        required
+        autocomplete="off"
+        placeholder="会话名称"
+      />
+      <button class="primary" id="saveSession">创建并切换</button>
+      <button type="button" id="cancelRename">刷新</button>
+    </form>
+    <p id="sessionError" role="status"></p>
+  </dialog>
+  <dialog id="findPanel" aria-labelledby="findTitle">
+    <div class="securityHead">
+      <h3 id="findTitle">搜索终端历史</h3>
+      <button id="closeFind">关闭</button>
+    </div>
+    <form id="findForm">
+      <input
+        id="findText"
+        type="search"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label="搜索文本"
+        maxlength="128"
+        required
+        placeholder="输入文本，按 Enter 搜索"
+      />
+      <button class="primary">搜索</button>
+    </form>
+    <p id="findCount" role="status"></p>
+    <div id="findResults"></div>
+  </dialog>
   <main hidden>
     <div id="terminal">
       <div id="terminalViewport"></div>
@@ -160,7 +222,12 @@
   </main>
   <footer hidden>
     <div id="shortcuts" aria-label="终端快捷键" role="group">
+      <button id="findTerminal" title="搜索终端历史">
+        <kbd>Ctrl+Shift+F</kbd>
+        搜索
+      </button>
       <div id="tmuxKeys">
+        <button id="manageSessions">会话</button>
         <span id="tmuxHint">
           <kbd>Ctrl+B</kbd>
           再按
@@ -196,6 +263,18 @@
         <span>
           <kbd>[</kbd>
           复制模式
+        </span>
+        <span>
+          <kbd>s</kbd>
+          切换会话
+        </span>
+        <span>
+          <kbd>Shift+PgUp / PgDn</kbd>
+          翻页
+        </span>
+        <span>
+          <kbd>Shift+End</kbd>
+          返回实时
         </span>
       </div>
       <span>
