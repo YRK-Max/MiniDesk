@@ -1,16 +1,9 @@
-import { bindRuntime } from './runtime.js'
-import { folderEditor } from './folder-editor.js'
-import { bindRemote } from './remote.js'
-import { serviceEditor } from './service-editor.js'
 import { $, post } from './shared.js'
 const numbers = ['idleMinutes', 'sessionHours', 'maxSessions']
 const switches = { terminal: 'allowTerminal', browser: 'allowBrowser', files: 'allowFiles' }
 export function bindPreferences(request, expired) {
   const buttons = [...$('settingsTabs').querySelectorAll('button')]
-  const editor = serviceEditor()
-  const dirs = folderEditor()
-  const runtime = bindRuntime(expired)
-  const remote = bindRemote(request, expired)
+  let editor, dirs, runtime, relay
   let originalShell,
     original,
     revision,
@@ -25,13 +18,31 @@ export function bindPreferences(request, expired) {
       $(b.dataset.page).hidden = !active
     }
     $('settings').scrollTop = 0
-    remote.hide()
-    runtime.pause()
-    if (page === 'runtime') return runtime.refresh()
-    if (page === 'remotePanel') return remote.show()
+    relay?.hide()
+    runtime?.pause()
     if (page === 'accountSettings') return
     $('saveOptions').disabled = true
     try {
+      // Settings-only modules should never block the login page.
+      if (page === 'runtime') {
+        const { bindRuntime } = await import('./runtime.js')
+        if (id !== sequence || !$('settings').open) return
+        runtime ??= bindRuntime(expired)
+        return runtime.refresh()
+      }
+      if (page === 'remotePanel') {
+        const { bindRemote } = await import('./remote.js')
+        if (id !== sequence || !$('settings').open) return
+        relay ??= bindRemote(request, expired)
+        return relay.show()
+      }
+      const [{ serviceEditor }, { folderEditor }] = await Promise.all([
+        import('./service-editor.js'),
+        import('./folder-editor.js'),
+      ])
+      if (id !== sequence || !$('settings').open) return
+      editor ??= serviceEditor()
+      dirs ??= folderEditor()
       const r = await post('preferences')
       if (r.status === 403) return expired()
       if (!r.ok) throw Error()

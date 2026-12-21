@@ -26,7 +26,7 @@ function createService({
   const metrics = createMetrics()
   const auth = createAuth({
     ...security,
-    readMetrics: () => metrics.snapshot(ws.clients),
+    readMetrics: (long) => metrics.snapshot(ws.clients, long),
     localPort: url.port,
     remote,
     secure,

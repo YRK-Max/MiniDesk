@@ -1,3 +1,4 @@
+import { bindTrend } from './trend.js'
 /** @typedef {import('../src/metrics.cts').RuntimeReport} Report */
 /** @param {string} id */
 function element(id) {
@@ -82,6 +83,7 @@ export function bindRuntime(expired) {
   let timer
   /** @type {AbortController|undefined} */
   let current
+  const trend = bindTrend(refresh)
   function pause() {
     clearTimeout(timer)
     current?.abort()
@@ -98,7 +100,7 @@ export function bindRuntime(expired) {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(6000)])
     let delay = 2000
     try {
-      const response = await fetch('runtime', { method: 'POST', signal })
+      const response = await fetch(trend.path(), { method: 'POST', signal })
       if (current !== controller) return
       if (response.status === 403) {
         pause()
@@ -108,6 +110,7 @@ export function bindRuntime(expired) {
       if (!response.ok) throw Error()
       const report = await response.json()
       if (current !== controller || !visible()) return
+      trend.update(report.trend)
       render(report, Math.round(performance.now() - start))
       status.textContent = '已更新 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false })
       status.classList.remove('error')

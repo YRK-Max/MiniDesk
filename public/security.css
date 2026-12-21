@@ -481,3 +481,55 @@ dialog button:disabled,
   opacity: 0.55;
   cursor: default;
 }
+#trend {
+  background: #10191b;
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin: 0 0 10px;
+}
+.trendTools,
+.trendLegend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#trendMetric {
+  min-width: 0;
+  max-width: 48%;
+  margin-right: auto;
+  padding: 4px;
+  color: #deedea;
+  font-size: 13px;
+  background: #192427;
+  border: 1px solid #344447;
+  border-radius: 6px;
+}
+.trendTools button {
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12px;
+  padding: 4px 7px;
+  color: #a5b8b7;
+}
+.trendTools button[aria-pressed='true'] {
+  background: #1c332d;
+  color: #98efc6;
+  border-color: #375f50;
+}
+#trendPlot {
+  display: block;
+  width: 100%;
+  height: 72px;
+  cursor: crosshair;
+  margin: 6px 0;
+}
+.trendLegend {
+  justify-content: space-between;
+  font-size: 11px;
+  color: #98adaa;
+  font-variant-numeric: tabular-nums;
+}
+#trendValue {
+  color: #98efc6;
+  text-align: center;
+}

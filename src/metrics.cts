@@ -11,11 +11,33 @@ function readProcess(): Reading {
 }
 const counters = () => ({ frames: 0, bytes: 0, acks: 0, ackMs: 0, skipped: 0 })
 const rounded = (n: number) => Math.round(n * 10) / 10
+type Interval = ReturnType<typeof counters> & {
+  ms: number
+  cpu: number
+  active: number
+  memory: number
+  time: number
+}
+function summarize(rows: Interval[]) {
+  const total = { ...counters(), ms: 0, cpu: 0, active: 0 }
+  for (const row of rows) {
+    for (const key of Object.keys(total) as (keyof typeof total)[]) total[key] += row[key]
+  }
+  const rate = (value: number) => (total.ms ? rounded(value / total.ms) : null)
+  return {
+    cpu: rate(total.cpu * 100),
+    loop: rate(total.active * 100),
+    fps: rate(total.frames * 1000),
+    kbps: rate(total.bytes * 8),
+    ackMs: total.acks ? rounded(total.ackMs / total.acks) : null,
+    skipped: total.skipped,
+    windowMs: Math.round(total.ms),
+  }
+}
 function createMetrics(read = readProcess) {
   let previous = read()
   let current = counters()
-  const history: Array<ReturnType<typeof counters> & { ms: number; cpu: number; active: number }> =
-    []
+  const history: Interval[] = []
   const errors = { encoding: 0, timeout: 0, channel: 0 }
   function sample() {
     const next = read()
@@ -24,14 +46,29 @@ function createMetrics(read = readProcess) {
     history.push({
       ...current,
       ms,
+      time: next.time,
+      memory: Math.round(process.memoryUsage.rss() / 1048576),
       cpu: next.cpu - previous.cpu,
       active: next.active - previous.active,
     })
-    if (history.length > 5) history.shift()
+    while (history.length > 300 || (history.length && next.time - history[0].time >= 300000))
+      history.shift()
     current = counters()
     previous = next
   }
-  function snapshot(clients: Iterable<{ readyState: number; route: string }>) {
+  function trend(long: boolean) {
+    const step = long ? 5 : 1
+    const points = []
+    for (let end = history.length; end > 0 && points.length < 60; end -= step) {
+      const row = history[end - 1]
+      const age = Math.round(previous.time - row.time)
+      if (age >= 60000 * step) break
+      const { cpu, loop, fps, kbps, ackMs } = summarize(history.slice(Math.max(0, end - step), end))
+      points.push({ age, cpu, loop, fps, kbps, ackMs, memory: row.memory })
+    }
+    return points.reverse()
+  }
+  function snapshot(clients: Iterable<{ readyState: number; route: string }>, long = false) {
     let terminals = 0,
       views = 0
     for (const c of clients) {
@@ -39,21 +76,11 @@ function createMetrics(read = readProcess) {
       if (c.route === '/desk/term') terminals++
       if (c.route === '/desk/view') views++
     }
-    const total = { ...counters(), ms: 0, cpu: 0, active: 0 }
-    for (const row of history) {
-      for (const key of Object.keys(total) as (keyof typeof total)[]) total[key] += row[key]
-    }
-    const rate = (value: number) => (total.ms ? rounded(value / total.ms) : null)
     return {
       terminals,
       views,
-      windowMs: Math.round(total.ms),
-      cpu: rate(total.cpu * 100),
-      loop: rate(total.active * 100),
-      fps: rate(total.frames * 1000),
-      kbps: rate(total.bytes * 8),
-      ackMs: total.acks ? rounded(total.ackMs / total.acks) : null,
-      skipped: total.skipped,
+      ...summarize(history.slice(-5)),
+      trend: trend(long),
       errors: { ...errors },
     }
   }

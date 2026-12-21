@@ -23,7 +23,9 @@ test('rates use measured time across five samples, failures survive idle periods
     { readyState: 1, route: '/desk/view' },
     { readyState: 3, route: '/desk/term' },
   ]
-  assert.deepEqual(m.snapshot(clients), {
+  const { trend, ...summary } = m.snapshot(clients)
+  assert.equal(trend[0].kbps, 16)
+  assert.deepEqual(summary, {
     cpu: 150,
     loop: 10,
     windowMs: 2000,
@@ -97,4 +99,113 @@ test('encoded frames record actual payload sizes, coalescing and unique acknowle
   assert.equal(report.kbps, Math.round(((packet.length * 8) / 2000) * 10) / 10)
   assert.equal(report.skipped, 1)
   assert.ok(report.ackMs !== null)
+})
+
+test('adaptive quality degrades under congestion and recovers without boundary oscillation', () => {
+  const { adaptiveQuality } = require('../src/browser/quality.cts')
+  const q = adaptiveQuality()
+  const normal = q.current()
+  for (const ms of [80, 92, 78, 91, 89]) q.observe(ms)
+  assert.equal(q.current(), normal)
+  for (let i = 0; i < 6; i++) q.observe(300)
+  const slow = q.current()
+  assert.equal(slow.fps, 5)
+  assert.ok(slow.scale < normal.scale && slow.quality < normal.quality)
+  q.observe(10)
+  assert.equal(q.current(), slow)
+  for (let i = 0; i < 30; i++) q.observe(12)
+  assert.equal(q.current().fps, 30)
+  assert.ok(q.current().scale > normal.scale && q.current().quality > normal.quality)
+})
+test('time series are bounded and use real elapsed time without inventing acknowledgements', () => {
+  let time = 0
+  const m = createMetrics(() => ({ time, cpu: time / 2, active: time / 10 }))
+  for (let i = 1; i <= 350; i++) {
+    time = i * 1000
+    m.sent(2000)
+    if (i === 349) m.acknowledged(60)
+    m.sample()
+  }
+  const recent = m.snapshot([]).trend,
+    long = m.snapshot([], true).trend
+  assert.equal(recent.length, 60)
+  assert.equal(long.length, 60)
+  assert.equal(long[0].age, 295000)
+  assert.equal(recent[0].age, 59000)
+  assert.equal(long.at(-1).cpu, 50)
+  assert.equal(long.at(-1).fps, 1)
+  assert.equal(long.at(-1).kbps, 16)
+  assert.equal(long.at(-1).ackMs, 60)
+  assert.equal(recent.at(-1).ackMs, null)
+  time += 301000
+  m.sample()
+  assert.equal(m.snapshot([], true).trend.length, 1)
+})
+function pipeline(t) {
+  const socket = new EventEmitter()
+  socket.readyState = 1
+  socket.send = (packet) => socket.emit('packet', packet)
+  socket.close = (code) => socket.emit('close', code)
+  t.after(() => socket.close())
+  const metrics = createMetrics()
+  const frames = stream(socket, metrics)
+  const next = () =>
+    once(socket, 'packet', { signal: AbortSignal.timeout(4000) }).then(([packet]) => packet)
+  return { frames, metrics, socket, next }
+}
+function image(width, background) {
+  return sharp({ create: { width, height: 80, channels: 3, background } })
+    .jpeg()
+    .toBuffer()
+}
+test('worker ignores previous tabs and restores full resolution after motion', async (t) => {
+  const { frames, next } = pipeline(t)
+  const red = await image(80, 'red'),
+    blue = await image(240, 'blue')
+  const initial = next()
+  frames.push(red)
+  frames.reset()
+  frames.motion()
+  frames.push(blue)
+  const compressed = await initial
+  const header = decodeHeader(Uint8Array.from(compressed).buffer)
+  assert.equal(header.w, 240)
+  assert.ok((await sharp(compressed.subarray(16)).metadata()).width < 240)
+  const restored = next()
+  frames.ack(header.id)
+  const full = await restored
+  assert.equal((await sharp(full.subarray(16)).metadata()).width, 240)
+  assert.equal(full.readUInt32BE(), header.id + 1)
+})
+test('malformed image failure stays in its own worker and closes only that stream', async (t) => {
+  const bad = pipeline(t),
+    other = pipeline(t)
+  const closed = once(bad.socket, 'close', { signal: AbortSignal.timeout(4000) })
+  bad.frames.push(Buffer.from('invalid image'))
+  assert.equal((await closed)[0], 1011)
+  assert.equal(bad.metrics.snapshot([]).errors.encoding, 1)
+  const sent = other.next()
+  other.frames.push(await image(100, 'green'))
+  assert.equal((await sent).readUInt16BE(4), 100)
+  assert.equal(other.metrics.snapshot([]).errors.encoding, 0)
+})
+
+test('duplicate Chrome captures cannot indefinitely postpone a clear frame', async () => {
+  let time = 0
+  const encode = require('../src/browser/encoder.cts').createEncoder(() => time)
+  const job = {
+    src: await image(160, 'blue'),
+    epoch: 1,
+    serial: 1,
+    motion: true,
+    restore: false,
+    profile: require('../src/browser/quality.cts').adaptiveQuality().current(),
+  }
+  assert.equal((await encode(job)).dirty, true)
+  time = 200
+  assert.equal((await encode(job)).packet, null)
+  time = 460
+  const result = await encode(job)
+  assert.equal(result.dirty, false)
+  assert.equal((await sharp(result.packet.subarray(16)).metadata()).width, 160)
 })

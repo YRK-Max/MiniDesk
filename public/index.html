@@ -474,15 +474,36 @@
         <button id="refreshRuntime">刷新</button>
       </div>
       <dl id="metrics"></dl>
+      <div id="trend">
+        <div class="trendTools">
+          <select id="trendMetric" aria-label="性能趋势指标">
+            <option value="cpu">服务 CPU</option>
+            <option value="memory">驻留内存</option>
+            <option value="loop">事件循环占用</option>
+            <option value="fps">画面发送帧率</option>
+            <option value="kbps">画面带宽</option>
+            <option value="ackMs">画面确认</option>
+          </select>
+          <button id="shortTrend" aria-pressed="true">1 分钟</button>
+          <button id="longTrend" aria-pressed="false">5 分钟</button>
+        </div>
+        <canvas id="trendPlot" role="img" aria-label="性能变化趋势"></canvas>
+        <div class="trendLegend">
+          <span id="trendFrom"></span>
+          <span id="trendValue"></span>
+          <span>现在</span>
+        </div>
+      </div>
       <details id="metricHelp">
         <summary>指标说明与异常统计</summary>
         <p id="diagnostics"></p>
         <p>
-          每 2 秒刷新，性能指标取最近 5 次采样。CPU 以单核为 100%，内存和 CPU 仅统计 MiniDesk
-          服务进程。事件循环占用表示主线程事件循环处于活动状态的时间比例。
+          每 2 秒刷新，卡片取最近 5 次采样。趋势图按约 1 秒或 5
+          秒汇总，内存取区间末值。历史仅保留在内存，重启清空。CPU 以单核为 100%，内存和 CPU 仅统计
+          MiniDesk 服务进程。事件循环占用表示主线程事件循环处于活动状态的时间比例。
         </p>
         <p>
-          帧率与带宽只统计发出的浏览器画面，静止时可为零。画面确认包含传输、解码和绘制时间。合并帧表示等待发送时由新画面替代的旧画面。请求往返为本页读取状态的耗时。暂无数据时显示横线。
+          帧率与带宽只统计发出的浏览器画面，静止时可为零。画面确认包含传输、解码和绘制时间。连续变化时根据确认速度自动调整帧率和画质，静止后恢复清晰度。合并帧表示等待发送时由新画面替代的旧画面。请求往返为本页读取状态的耗时。暂无数据时显示横线。
         </p>
       </details>
       <dl id="modules"></dl>

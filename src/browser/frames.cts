@@ -1,122 +1,126 @@
 import type { Metrics } from '../metrics.cts'
+import type { Job, Result } from './encoder.cts'
+import type { Worker as EncoderWorker } from 'node:worker_threads'
 type FrameSocket = {
   readyState: number
   once(event: 'close', fn: () => void): void
   send(data: Buffer): void
   close(code: number): void
 }
-const sharp: typeof import('sharp') = require('sharp')
-const {
-  encodeHeader,
-}: typeof import('../../public/frame-codec.mjs') = require('../../public/frame-codec.mjs')
+const { Worker: Thread }: typeof import('node:worker_threads') = require('node:worker_threads')
+const { adaptiveQuality }: import('./quality.cts').API = require('./quality.cts')
 
-// Compare aligned strips against the last delivered source, not the previous capture.
-function rect(a: Buffer, b: Buffer | null, w: number, h: number) {
-  if (!b || b.length !== a.length) return { left: 0, top: 0, width: w, height: h }
-  let x1 = w,
-    y1 = h,
-    x2 = 0,
-    y2 = 0
-  const stride = w * 3
-  for (let y = 0; y < h; y++) {
-    const start = y * stride
-    if (a.compare(b, start, start + stride, start, start + stride) === 0) continue
-    y1 = Math.min(y1, y)
-    y2 = y + 1
-    for (let x = 0; x < w; x += 32) {
-      const l = start + x * 3,
-        r = start + Math.min(w, x + 32) * 3
-      if (a.compare(b, l, r, l, r) !== 0) {
-        x1 = Math.min(x1, x)
-        break
-      }
-    }
-    for (let x = w; x > 0; x -= 32) {
-      const l = start + Math.max(0, x - 32) * 3,
-        r = start + x * 3
-      if (a.compare(b, l, r, l, r) !== 0) {
-        x2 = Math.max(x2, x)
-        break
-      }
-    }
-  }
-  return y2 ? { left: x1, top: y1, width: x2 - x1, height: y2 - y1 } : null
-}
 function stream(socket: FrameSocket, metrics: Metrics) {
-  let newest: Buffer | null = null,
-    latest: Buffer | null = null,
-    base: Buffer | null = null
-  let quiet: NodeJS.Timeout | undefined, timeout: NodeJS.Timeout | undefined
-  let busy = false,
+  const quality = adaptiveQuality()
+  let worker: EncoderWorker | undefined,
+    pending: Job | null = null
+  let latest: Buffer | null = null,
+    restore = false,
     waiting = false,
-    serial = 0,
-    stamp = 0,
-    dirty = false
-  let epoch = 0,
-    lastMotion = 0,
-    scale = 0.65,
     stopped = false
-  const finish = () => {
-    stopped = true
+  let serial = 0,
+    epoch = 0,
+    stamp = 0,
+    lastMotion = -Infinity,
+    lastCapture = -Infinity,
+    nextStart = 0
+  let quiet: NodeJS.Timeout | undefined,
+    pace: NodeJS.Timeout | undefined,
+    timeout: NodeJS.Timeout | undefined
+  function cancelQueue() {
     clearTimeout(quiet)
+    clearTimeout(pace)
+    pace = undefined
+    latest = null
+    restore = false
+  }
+  function finish() {
+    if (stopped) return
+    stopped = true
+    cancelQueue()
     clearTimeout(timeout)
-    base = latest = null
+    pending = null
+    void worker?.terminate()
   }
   socket.once('close', finish)
-  async function flush() {
-    if (stopped || busy || waiting || !latest) return
-    busy = true
-    const src = latest,
-      version = epoch
+  function fail() {
+    if (stopped) return
+    metrics.failure('encoding')
+    finish()
+    socket.close(1011)
+  }
+  function startWorker() {
+    const thread = new Thread(require.resolve('./encode-worker.cts'))
+    thread.on('message', deliver)
+    thread.on('error', fail)
+    thread.on('exit', fail)
+    return thread
+  }
+  function flush() {
+    if (stopped || pending || waiting || !latest || pace || socket.readyState !== 1) return
+    const now = performance.now()
+    if (nextStart > now) {
+      pace = setTimeout(
+        () => {
+          pace = undefined
+          flush()
+        },
+        Math.ceil(nextStart - now)
+      )
+      return
+    }
+    const profile = quality.current()
+    nextStart = now + 1000 / profile.fps
+    pending = {
+      src: latest,
+      serial: (serial + 1) >>> 0,
+      epoch,
+      profile,
+      restore,
+      motion: now - lastMotion < 420,
+    }
     latest = null
+    restore = false
     try {
-      const { data, info } = await sharp(src)
-        .removeAlpha()
-        .toColourspace('srgb')
-        .raw()
-        .toBuffer({ resolveWithObject: true })
-      if (version !== epoch) return
-      const { width: w, height: h } = info
-      const still = Date.now() - lastMotion >= 420
-      const area = rect(data, dirty && still ? null : base, w, h)
-      if (!area) return
-      const large = area.width * area.height > w * h * 0.28
-      const fast = large && !still
-      let out = sharp(data, { raw: { width: w, height: h, channels: 3 } }).extract(area)
-      if (fast)
-        out = out.resize({ width: Math.max(1, Math.round(area.width * scale)), kernel: 'linear' })
-      const encoded = await out.webp({ quality: fast ? 48 : 83, effort: 0 }).toBuffer()
-      if (version !== epoch || stopped || socket.readyState !== 1) return
-      serial = (serial + 1) >>> 0
-      const header = encodeHeader(serial, w, h, area)
-      base = data
-      if (fast) dirty = true
-      if (still && large) dirty = false
-      waiting = true
+      worker ??= startWorker()
+      timeout = setTimeout(fail, 15000)
+      worker.postMessage(pending)
+    } catch {
+      fail()
+    }
+  }
+  function deliver({ packet, dirty }: Result) {
+    if (stopped || !pending) return
+    clearTimeout(timeout)
+    const job = pending
+    pending = null
+    if (job.epoch !== epoch) return flush()
+    if (socket.readyState !== 1) return finish()
+    if (packet) {
+      serial = job.serial
       stamp = performance.now()
-      socket.send(Buffer.concat([header, encoded]))
-      metrics.sent(header.length + encoded.length)
+      waiting = true
+      try {
+        socket.send(Buffer.from(packet.buffer, packet.byteOffset, packet.byteLength))
+      } catch {
+        return fail()
+      }
+      metrics.sent(packet.length)
       timeout = setTimeout(() => {
         metrics.failure('timeout')
+        finish()
         socket.close(4002)
       }, 15000)
-      if (dirty) {
-        clearTimeout(quiet)
-        quiet = setTimeout(() => {
-          if (!stopped && dirty && newest === src && !latest) {
-            latest = src
-            flush()
-          }
-        }, 450)
-      }
-    } catch (e) {
-      metrics.failure('encoding')
-      console.error('Preview encode', e instanceof Error ? e.name : 'Unknown')
-      socket.close(1011)
-    } finally {
-      busy = false
-      if (!waiting && latest) setImmediate(flush)
     }
+    if (dirty && !latest) {
+      quiet = setTimeout(() => {
+        if (stopped || latest || job.epoch !== epoch) return
+        latest = Buffer.from(job.src.buffer, job.src.byteOffset, job.src.byteLength)
+        restore = true
+        flush()
+      }, 450)
+    }
+    flush()
   }
   return {
     startupFailed() {
@@ -124,29 +128,33 @@ function stream(socket: FrameSocket, metrics: Metrics) {
     },
     reset() {
       epoch++
-      clearTimeout(quiet)
-      newest = latest = base = null
-      lastMotion = 0
-      dirty = false
+      cancelQueue()
+      lastCapture = lastMotion = -Infinity
+      nextStart = 0
     },
     push(buf: Buffer) {
       if (stopped) return
-      if (latest) metrics.skipped()
-      newest = latest = buf
+      clearTimeout(quiet)
+      const now = performance.now()
+      if (now - lastCapture < 120) lastMotion = now
+      lastCapture = now
+      if (latest && !restore) metrics.skipped()
+      latest = buf
+      restore = false
       flush()
     },
     motion() {
-      lastMotion = Date.now()
+      lastMotion = performance.now()
     },
     ack(id: number) {
-      if (!waiting || id !== serial) return
+      if (stopped || !waiting || id !== serial) return
       const ms = performance.now() - stamp
       metrics.acknowledged(ms)
-      scale = Math.min(0.85, Math.max(0.38, scale * (ms > 160 ? 0.85 : ms < 80 ? 1.06 : 1)))
+      quality.observe(ms)
       clearTimeout(timeout)
       waiting = false
       flush()
     },
   }
 }
-module.exports = { stream, rect }
+module.exports = { stream }

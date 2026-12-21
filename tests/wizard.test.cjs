@@ -104,6 +104,7 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
     page.request.post(origin + '/desk/' + key, { headers: { origin }, data: body })
   assert.equal((await api('preferences')).status(), 403)
   assert.equal((await api('runtime')).status(), 403)
+  assert.equal((await api('runtime/5m')).status(), 403)
   const signIn = async () => {
     await page.fill('#username', 'demo')
     await page.fill('#key', secret)
@@ -175,7 +176,7 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
     assert.ok(!(field in stats))
   let polls = 0
   page.on('request', (r) => {
-    if (r.url() === origin + '/desk/runtime') polls++
+    if (r.url().startsWith(origin + '/desk/runtime')) polls++
   })
   await page.click('[data-page=runtime]')
   await page.waitForSelector('#metrics dd')
@@ -184,6 +185,17 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   await page.waitForResponse((r) => r.url() === origin + '/desk/runtime')
   assert.ok(polls >= 2)
   await shot('status', '#settings')
+  const long = page.waitForResponse((r) => r.url() === origin + '/desk/runtime/5m')
+  await page.click('#longTrend')
+  assert.equal((await long).status(), 200)
+  await page.waitForFunction(() =>
+    document.querySelector('#trendValue').textContent.includes('峰值')
+  )
+  await page.selectOption('#trendMetric', 'memory')
+  assert.match(await page.textContent('#trendValue'), /MiB/)
+  assert.equal(await page.getAttribute('#longTrend', 'aria-pressed'), 'true')
+  await page.hover('#trendPlot')
+  assert.match(await page.textContent('#trendValue'), /秒前/)
   const stoppedAt = polls
   await page.click('[data-page=options]')
   await page.waitForSelector('#saveOptions:enabled')

@@ -10,5 +10,5 @@
     "erasableSyntaxOnly": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.cts", "public/frame-codec.mjs", "public/runtime.js", "public/screen.js"]
+  "include": ["src/**/*.cts", "public/frame-codec.mjs", "public/runtime.js", "public/trend.js", "public/screen.js"]
 }

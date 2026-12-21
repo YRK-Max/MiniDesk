@@ -215,8 +215,11 @@ function createAuth({
     }
     if (action === 'activity') s.active = Date.now()
     if (action === 'activity' || action === 'check') return respond(res, 200, remaining(s))
-    if (action === 'runtime' && preferences && readMetrics)
-      return respond(res, 200, { ...preferences.runtime(), ...readMetrics() })
+    if ((action === 'runtime' || action === 'runtime/5m') && preferences && readMetrics)
+      return respond(res, 200, {
+        ...preferences.runtime(),
+        ...readMetrics(action === 'runtime/5m'),
+      })
     if (action === 'preferences' && preferences)
       return respond(res, 200, preferences.read(!!s.edge))
     if (action === 'configure' && preferences) return protectedAction(req, res, s, client, action)
