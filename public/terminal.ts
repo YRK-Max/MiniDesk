@@ -4,6 +4,8 @@ import type { PaneState } from '../src/tmux-scroll.cts'
 declare const Terminal: typeof import('@xterm/xterm').Terminal
 declare const FitAddon: typeof import('@xterm/addon-fit')
 declare const UnicodeGraphemesAddon: typeof import('@xterm/addon-unicode-graphemes')
+import type { Layout } from '../src/tmux-controls.cts'
+import { bindTouch } from './touch.js'
 import { bindHistory } from './history.js'
 import { $, socket, send } from './shared.js'
 let t: import('@xterm/xterm').Terminal,
@@ -23,6 +25,7 @@ const mobile =
   (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 const dimensions = () => send(conn, { type: 'resize', cols: t.cols, rows: t.rows, mobile })
 let device: string,
+  touch: ReturnType<typeof bindTouch> | undefined,
   historyBar: ReturnType<typeof bindHistory> | undefined,
   reconnecting = false,
   failures = 0
@@ -59,19 +62,21 @@ function connect() {
     status.className = 'good'
     status.textContent = device
     if (resumed) note(historyBar ? '终端已重新连接' : '已建立新的终端连接')
-    if (!resumed || document.activeElement === document.body) t.focus()
+    if (!mobile && (!resumed || document.activeElement === document.body)) t.focus()
   }
   conn.onmessage = (e) => {
     if (typeof e.data === 'string') t.write(e.data)
     else {
-      const state: PaneState = JSON.parse(new TextDecoder().decode(e.data))
-      historyBar?.update(state)
+      const state: PaneState | Layout = JSON.parse(new TextDecoder().decode(e.data))
+      if ('type' in state) touch?.update(state)
+      else historyBar?.update(state)
     }
   }
   conn.onclose = (e) => {
     clearTimeout(deadline)
     if (conn !== active) return
     historyBar?.reset()
+    touch?.reset()
     if (stopped) return
     status.className = ''
     if (e.code === 4001 || e.code === 4004) {
@@ -165,6 +170,7 @@ export function start(workspace: Workspace) {
   t.open(host)
   if (workspace.terminalName === 'tmux')
     historyBar = bindHistory(t, host, (data) => send(conn, { type: 'scroll', ...data }))
+  if (mobile) touch = bindTouch(t, historyBar, (data) => send(conn, data), note)
   window.addEventListener('online', resume)
   document.addEventListener('visibilitychange', resume)
   bindPaneLines(host)
@@ -241,7 +247,7 @@ export function start(workspace: Workspace) {
     }
     return true
   })
-  t.onData((text) => send(conn, { type: 'input', text }))
+  t.onData((text) => (touch ? touch.input(text) : send(conn, { type: 'input', text })))
   t.onResize(dimensions)
   new ResizeObserver(() => fit.fit()).observe(host)
   connect()
@@ -259,7 +265,7 @@ shortcuts.addEventListener(
 )
 
 export function focus() {
-  t?.focus()
+  if (!mobile) t?.focus()
 }
 export function stop() {
   stopped = true

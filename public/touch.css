@@ -1,0 +1,198 @@
+body.touchTerminal {
+  height: var(--touch-height, 100dvh);
+  overflow: hidden;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.touchTerminal footer {
+  display: none;
+}
+.touchTerminal footer:has(#note:not(:empty)) {
+  display: flex;
+  position: fixed;
+  bottom: calc(52px + env(safe-area-inset-bottom));
+  z-index: 3;
+  border-radius: 8px;
+  align-self: center;
+  pointer-events: none;
+}
+.touchTerminal #note {
+  max-width: 100%;
+}
+.touchTerminal #shortcuts {
+  display: none;
+}
+.touchTerminal #terminalViewport {
+  touch-action: pinch-zoom;
+  -webkit-touch-callout: none;
+}
+.touchTerminal .xterm-helper-textarea {
+  font-size: 16px;
+}
+#touchKeys {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px calc(2px + env(safe-area-inset-bottom));
+  border-top: 1px solid #314044;
+  background: #182023;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#touchKeys button,
+#touchSheet button {
+  min-width: 0;
+  touch-action: manipulation;
+  font-size: 13px;
+  min-height: 40px;
+  padding: 5px;
+  -webkit-tap-highlight-color: transparent;
+}
+#touchKeys button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+#touchKeys #touchCtrl {
+  flex: 1.2;
+}
+#touchKeys [data-dir] {
+  font-size: 19px;
+  touch-action: none;
+}
+#touchKeys svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+}
+#touchKeys #touchManage,
+#touchSheet #touchDone {
+  color: #98efc6;
+  background: #203c34;
+}
+#touchKeys button:active,
+#touchKeys button[aria-pressed='true'],
+#touchSheet button:active {
+  color: #122d24;
+  background: #99e6c4;
+}
+#touchSheet {
+  width: min(100%, 520px);
+  max-width: 100%;
+  max-height: min(86dvh, var(--touch-height, 86dvh));
+  margin: auto auto 0;
+  border-radius: 20px 20px 0 0;
+  padding: 12px 14px calc(16px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+#touchSheet::backdrop {
+  background: #03090b99;
+}
+.touchHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.touchHeading h2 {
+  font-size: 17px;
+}
+.touchHeading h3 {
+  margin: 0;
+  color: #b9cdcb;
+  font-size: 13px;
+}
+#touchSheet .touchHeading button {
+  border: 0;
+  background: transparent;
+  color: #95dfc3;
+  padding-inline: 12px;
+}
+#touchActions,
+#touchCombos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+#touchCombos {
+  grid-template-columns: repeat(4, 1fr);
+}
+#touchCombos button {
+  background: #111b1e;
+  color: #bdd1cf;
+}
+#touchList article {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 0 9px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #10191c;
+  border: 1px solid #334044;
+}
+#touchList article.current {
+  border-color: #518c77;
+}
+#touchList .windowName,
+#touchList .windowEdit {
+  background: none;
+  border: 0;
+  text-align: left;
+}
+#touchList .windowName {
+  flex: 1;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.windowName span,
+.windowName small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#touchWindows small {
+  font-size: 11px;
+  color: #93acac;
+}
+#touchList .windowEdit {
+  min-width: 34px;
+  text-align: center;
+}
+.paneMap {
+  position: relative;
+  width: 42%;
+  height: 68px;
+}
+#touchSheet .paneMap button {
+  position: absolute;
+  padding: 0;
+  min-height: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  font-size: 11px;
+  background: #243235;
+  color: #acc4c2;
+  border: 1px solid #465859;
+}
+#touchSheet .paneMap .current {
+  background: #204137;
+  color: #a8f4cf;
+  border-color: #74be9f;
+}
+#touchError {
+  font-size: 13px;
+  color: #ffc0aa;
+}
+#touchError:empty {
+  display: none;
+}

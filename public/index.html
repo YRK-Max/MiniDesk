@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="security.css" />
   <link rel="stylesheet" href="files.css" />
+  <link rel="stylesheet" href="touch.css" />
   <svg width="0" height="0" aria-hidden="true" style="position: absolute">
     <symbol id="wordmark" viewBox="0 0 62 9">
       <path
@@ -183,6 +184,56 @@
       </div>
     </aside>
   </main>
+  <nav id="touchKeys" hidden aria-label="终端快捷键">
+    <button data-key="esc">Esc</button>
+    <button data-key="tab">Tab</button>
+    <button id="touchCtrl" aria-pressed="false">Ctrl</button>
+    <button data-dir="D" aria-label="左">←</button>
+    <button data-dir="A" aria-label="上">↑</button>
+    <button data-dir="B" aria-label="下">↓</button>
+    <button data-dir="C" aria-label="右">→</button>
+    <button id="touchManage" aria-label="终端操作" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="3" />
+        <path d="M12 4v16m0-8h9" />
+      </svg>
+    </button>
+    <button id="touchKeyboard" aria-label="切换键盘">
+      <svg viewBox="0 0 24 24">
+        <rect x="1" y="5" width="22" height="14" rx="3" />
+        <path d="M5 9h.5m4 0h.5m4 0h.5m4 0h.5M5 12h.5m4 0h.5m4 0h.5m4 0h.5M8 15h8" />
+      </svg>
+    </button>
+  </nav>
+  <dialog id="touchSheet" aria-labelledby="touchTitle">
+    <div class="touchHeading">
+      <h2 id="touchTitle">终端操作</h2>
+      <button id="touchDone">完成</button>
+    </div>
+    <div id="touchActions">
+      <button data-action="new">＋ 新建窗口</button>
+      <button data-action="splitX">左右分屏</button>
+      <button data-action="splitY">上下分屏</button>
+      <button data-action="nextPane">切换窗格</button>
+      <button data-action="zoom">放大窗格</button>
+      <button data-key="live">回到底部</button>
+    </div>
+    <div id="touchCombos">
+      <button data-key="c">Ctrl+C</button>
+      <button data-key="d">Ctrl+D</button>
+      <button data-key="z">Ctrl+Z</button>
+      <button data-key="l">Ctrl+L</button>
+    </div>
+    <section id="touchWindows">
+      <div class="touchHeading">
+        <h3>窗口与窗格</h3>
+        <button id="touchRefresh">刷新</button>
+      </div>
+      <div id="touchList"></div>
+      <small>轻点切换，长按窗口名称可重命名或关闭</small>
+    </section>
+    <p id="touchError" role="status"></p>
+  </dialog>
   <footer hidden>
     <div id="shortcuts" aria-label="终端快捷键" role="group">
       <div id="tmuxKeys">
