@@ -90,13 +90,15 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
       await new Promise((r) => setTimeout(r, 20))
     }, char)
   }
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Control+e')
   await page.keyboard.press('Control+b')
   await page.keyboard.press('c')
   await page.keyboard.press('Shift+Enter')
   await page.keyboard.press('Control+Enter')
   await page.keyboard.press('Enter')
   await new Promise((r) => setTimeout(r, 60))
-  assert.equal(keys.join(''), 'AA!:?Z!B：\x02c\n\n\r')
+  assert.equal(keys.join(''), 'AA!:?Z!B：\x01\x05\x02c\n\n\r')
   await page.evaluate(() => {
     document.querySelector('#files').hidden = false
     return document.fonts.ready
