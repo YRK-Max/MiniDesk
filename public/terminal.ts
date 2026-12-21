@@ -17,7 +17,11 @@ function note(text: string) {
   clearTimeout(notice)
   notice = setTimeout(() => ($('note').textContent = ''), 4500)
 }
-const dimensions = () => send(conn, { type: 'resize', cols: t.cols, rows: t.rows })
+// Keep the same terminal across rotation, keyboard changes and reconnects.
+const mobile =
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+const dimensions = () => send(conn, { type: 'resize', cols: t.cols, rows: t.rows, mobile })
 let device: string,
   historyBar: ReturnType<typeof bindHistory> | undefined,
   reconnecting = false,

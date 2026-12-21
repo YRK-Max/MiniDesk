@@ -33,11 +33,12 @@ function terminal(c: TerminalSocket, backend: Backend) {
         }
         delete env.TMUX
         delete env.TMUX_PANE
+        // tmux shares window dimensions across clients. Reserve a fixed suffix
+        // outside the configured session alphabet, never a client-supplied name.
+        const session = m.mobile === true ? backend.session + '~mobile' : backend.session
         p = pty.spawn(
           backend.executable,
-          windows
-            ? ['-NoLogo']
-            : ['-L', backend.socket, 'new-session', '-A', '-s', backend.session],
+          windows ? ['-NoLogo'] : ['-L', backend.socket, 'new-session', '-A', '-s', session],
           {
             cols,
             rows,
