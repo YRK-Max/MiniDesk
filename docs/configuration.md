@@ -9,6 +9,7 @@
 | server.origin | 本机模式为 null。远程模式使用公开 HTTPS 源，如 `https://desk.example.org`，不带斜线或路径 |
 | terminal.enabled / browser.enabled | 至少启用一项。默认只启用终端 |
 | terminal.executable / browser.executable | null 自动查找，或填写可执行文件的绝对路径。Windows 终端可指定 pwsh.exe。macOS Chrome 需要指定应用包内部的二进制文件 |
+| terminal.socket | 可选的 tmux 服务名。默认按数据目录隔离。仅在迁移时指定已有服务名，例如 default。试用模式始终隔离，Windows 忽略。 |
 | terminal.session / terminal.fontSize | tmux 会话名称（Windows 忽略）和字号，10 至 32 px |
 | services | 快捷服务列表。name 为显示名，port 为唯一端口，host 为目标主机名或 IPv4 地址，quick 控制是否显示按钮 |
 | files.enabled / files.roots | 默认关闭。每项包含 name 和 path，path 使用真实绝对目录，不能填写 ~ 或软链接。只开放专用分享文件夹 |

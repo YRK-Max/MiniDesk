@@ -29,6 +29,8 @@ test('strict relay configuration and separate credentials', (t) => {
   assert.deepEqual(parse(ssh, 8750), ssh)
   for (const patch of [
     { key: '../secret' },
+    { knownHosts: '../secret' },
+    { knownHosts: 'hosts -o' },
     { host: '-oProxyCommand' },
     { origin: 'http://example.org' },
     { origin: base.origin + '/desk/' },

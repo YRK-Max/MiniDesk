@@ -25,6 +25,10 @@ const schema = z.strictObject({
   terminal: z.strictObject({
     ...feature,
     session: z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/),
+    socket: z
+      .string()
+      .regex(/^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}$/)
+      .optional(),
     fontSize: z.int().min(10).max(32),
   }),
   browser: z.strictObject(feature),

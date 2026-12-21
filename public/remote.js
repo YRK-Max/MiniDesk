@@ -24,6 +24,7 @@ export function bindRemote(request, expired) {
       cf = key === 'cloudflare'
     fields('relayFields', ssh || frp)
     fields('sshFields', ssh)
+    fields('knownHostsField', ssh)
     fields('relayListenField', ssh || frp)
     fields('remoteTokenField', cf || frp)
     $('portKind').textContent = ssh ? 'SSH 端口' : 'frps 端口'
@@ -183,6 +184,8 @@ export function bindRemote(request, expired) {
       })
     if (config.mode === 'ssh')
       Object.assign(config, { user: $('relayUser').value.trim(), key: $('relayKey').value.trim() })
+    if (config.mode === 'ssh' && $('relayKnownHosts').value.trim())
+      config.knownHosts = $('relayKnownHosts').value.trim()
     action(
       'start',
       { config, token: token.value.trim() },

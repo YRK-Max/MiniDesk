@@ -46,6 +46,8 @@ function createRemote(dir, port, { trial = false } = {}) {
       if (state === active && state.child) void verify(state)
       return
     }
+    if (state.result?.ws !== result.ws || state.result?.https !== result.https)
+      console.log('MiniDesk remote check', { https: result.https, ws: result.ws })
     state.result = result
     if (result.https && result.ws) {
       state.retry = 0

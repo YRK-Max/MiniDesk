@@ -42,7 +42,7 @@ Match User relay
 ssh -NT -o StrictHostKeyChecking=ask -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 relay@relay.example.org
 ```
 
-4. 选「ECS / VPS · SSH 反向隧道」。填写外网地址、中转主机 relay.example.org、SSH 端口 22、账号 relay、密钥文件名 id_ed25519、本机入口 8751 和中转回环端口 18750。确认密码后启用。网页无需私钥内容。内置 [SSH 客户端调用](https://man.openbsd.org/ssh.1)忽略自定义 SSH 配置，要求已核验的主机指纹和非交互式密钥认证。加密密钥需保证服务能访问已解锁的代理。
+4. 选「ECS / VPS · SSH 反向隧道」。填写外网地址、中转主机 relay.example.org、SSH 端口 22、账号 relay、密钥文件名 id_ed25519、本机入口 8751 和中转回环端口 18750。确认密码后启用。网页无需私钥内容。使用独立的 SSH 主机指纹文件时，在可选字段填写 ~/.ssh/ 下的文件名。留空使用 OpenSSH 默认设置。内置 [SSH 客户端调用](https://man.openbsd.org/ssh.1)忽略自定义 SSH 配置，要求已核验的主机指纹和非交互式密钥认证。加密密钥需保证服务能访问已解锁的代理。
 5. 等待 HTTPS 和 WebSocket 通过，再从外部网络实际登录并测试终端。若同时保留旧部署，请使用独立数据目录、独立域名和空闲端口，例如本机 9750、入口 9751、中转 19750，同步修改 Nginx 和 PermitListen。不要让两个隧道占用同一中转端口。
 
 ## Cloudflare Tunnel

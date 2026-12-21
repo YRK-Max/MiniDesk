@@ -24,6 +24,7 @@ const common = {
     }),
   ingress: port.min(1024),
 }
+const sshFile = z.string().regex(/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,119}$/)
 const relay = { ...common, host, port, relayPort: port.min(1024) }
 const schema = z.discriminatedUnion('mode', [
   z.strictObject({ ...common, mode: z.literal('proxy') }),
@@ -33,7 +34,8 @@ const schema = z.discriminatedUnion('mode', [
     ...relay,
     mode: z.literal('ssh'),
     user: z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/),
-    key: z.string().regex(/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,119}$/),
+    key: sshFile,
+    knownHosts: sshFile.optional(),
   }),
 ])
 function parse(value, local) {
@@ -95,6 +97,13 @@ function command(dir, c) {
   const exe = locate(dir, c.mode)
   if (!exe) throw Error('未找到隧道客户端，请先安装。')
   if (c.mode === 'ssh') {
+    const hostOptions = []
+    if (c.knownHosts) {
+      const file = fs.lstatSync(path.join(os.homedir(), '.ssh', c.knownHosts))
+      if (!file.isFile() || (!windows && (file.uid !== process.getuid() || file.mode & 0o022)))
+        throw Error('请检查 SSH 主机指纹文件及权限。')
+      hostOptions.push('-o', 'UserKnownHostsFile=~/.ssh/' + c.knownHosts)
+    }
     const key = path.join(os.homedir(), '.ssh', c.key)
     try {
       privateFile(key)
@@ -107,6 +116,7 @@ function command(dir, c) {
         '-F',
         os.devNull,
         '-NT',
+        ...hostOptions,
         '-o',
         'BatchMode=yes',
         '-o',

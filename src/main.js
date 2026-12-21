@@ -24,7 +24,7 @@ async function main(target = paths(), { trial = false, onReady } = {}) {
             terminal(ws, {
               executable: programs.powershell || programs.tmux,
               session: config.terminal.session,
-              socket: target.socket,
+              socket: trial ? target.socket : (config.terminal.socket ?? target.socket),
             })
         : null,
       browser: config.browser.enabled

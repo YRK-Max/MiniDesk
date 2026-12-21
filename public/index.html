@@ -317,6 +317,10 @@
             <input id="relayUser" required placeholder="relay" maxlength="64" />
           </label>
         </div>
+        <label id="knownHostsField">
+          主机指纹文件名（可选，位于 ~/.ssh/）
+          <input id="relayKnownHosts" placeholder="known_hosts" maxlength="120" />
+        </label>
         <label id="relayListenField">
           中转服务器回环端口
           <input type="number" id="relayListen" value="18750" min="1024" max="65535" required />
