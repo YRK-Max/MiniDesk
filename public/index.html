@@ -59,8 +59,7 @@
         <use href="#wordmark" />
       </svg>
     </strong>
-    <span id="status">连接中</span>
-    <button id="new">新窗口</button>
+    <span id="status" role="status">连接中</span>
     <button id="chrome">浏览器</button>
     <button id="files">文件</button>
     <button id="security">设置</button>
@@ -144,15 +143,59 @@
     </aside>
   </main>
   <footer hidden>
-    <span class="hint">拖选自动复制</span>
-    <span class="hint" id="tmuxHint">
-      <kbd>Ctrl+B</kbd>
-      再按数字切换窗口
-    </span>
-    <span class="hint">
-      <kbd>Ctrl+Shift+V</kbd>
-      粘贴
-    </span>
+    <div id="shortcuts" aria-label="终端快捷键" role="group">
+      <div id="tmuxKeys">
+        <span id="tmuxHint">
+          <kbd>Ctrl+B</kbd>
+          再按
+        </span>
+        <span>
+          <kbd>c</kbd>
+          新建窗口
+        </span>
+        <span>
+          <kbd>0–9</kbd>
+          切换窗口
+        </span>
+        <span>
+          <kbd>%</kbd>
+          左右分屏
+        </span>
+        <span>
+          <kbd>"</kbd>
+          上下分屏
+        </span>
+        <span>
+          <kbd>← ↑ ↓ →</kbd>
+          切换窗格
+        </span>
+        <span>
+          <kbd>z</kbd>
+          缩放窗格
+        </span>
+        <span>
+          <kbd>w</kbd>
+          窗口列表
+        </span>
+        <span>
+          <kbd>[</kbd>
+          复制模式
+        </span>
+      </div>
+      <span>
+        <kbd>Shift</kbd>
+        /
+        <kbd>Ctrl</kbd>
+        +
+        <kbd>Enter</kbd>
+        换行
+      </span>
+      <span>拖选自动复制</span>
+      <span>
+        <kbd>Ctrl+Shift+V</kbd>
+        粘贴
+      </span>
+    </div>
     <span id="note" role="status"></span>
   </footer>
   <script src="xterm.js"></script>

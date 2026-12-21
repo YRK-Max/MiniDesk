@@ -23,7 +23,7 @@ function connect() {
     fit.fit()
     dimensions()
     status.className = 'good'
-    status.textContent = '● ' + device
+    status.textContent = device
     t.focus()
   }
   conn.onmessage = (e) => t.write(e.data)
@@ -50,13 +50,15 @@ function connect() {
   }
 }
 export function updateDisplay(workspace) {
-  device = workspace.deviceName + (workspace.terminal ? ' · ' + workspace.terminalName : '')
+  device = workspace.deviceName
   document.title = 'MiniDesk · ' + device
-  $('new').hidden = $('tmuxHint').hidden = workspace.terminalName !== 'tmux'
+  $('tmuxKeys').hidden = workspace.terminalName !== 'tmux'
   $('files').hidden = !workspace.files
   $('chrome').hidden = !workspace.browser
-  if (!workspace.terminal) $('status').textContent = device
-  else if ($('status').classList.contains('good')) $('status').textContent = '● ' + device
+  const status = $('status')
+  if (!workspace.terminal) status.className = 'good'
+  if (status.classList.contains('good')) status.textContent = device
+  status.title = device
   if (t && t.options.fontSize !== workspace.fontSize) {
     t.options.fontSize = workspace.fontSize
     fit.fit()
@@ -69,7 +71,6 @@ export function start(workspace) {
   for (const el of document.querySelectorAll('header,main,footer')) el.hidden = false
   if (!workspace.terminal) {
     document.body.classList.add('browserOnly')
-    $('status').textContent = device
     $('chrome').click()
     return
   }
@@ -153,8 +154,7 @@ export function start(workspace) {
     // Codex treats Ctrl+J as a line break and plain Enter as submit.
     if (
       e.key === 'Enter' &&
-      e.ctrlKey &&
-      !e.shiftKey &&
+      (e.ctrlKey || e.shiftKey) &&
       !e.altKey &&
       !e.metaKey &&
       !e.isComposing &&
@@ -179,10 +179,17 @@ export function start(workspace) {
   new ResizeObserver(() => fit.fit()).observe(host)
   connect()
 }
-$('new').onclick = () => {
-  send(conn, { type: 'input', text: '\x02c' })
-  t.focus()
-}
+// Scroll the single-line shortcut strip with a regular mouse as well as a trackpad.
+const shortcuts = $('shortcuts')
+shortcuts.addEventListener(
+  'wheel',
+  (e) => {
+    if (e.ctrlKey || e.deltaX || !e.deltaY || shortcuts.scrollWidth <= shortcuts.clientWidth) return
+    e.preventDefault()
+    shortcuts.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : 1)
+  },
+  { passive: false }
+)
 
 export function focus() {
   t?.focus()

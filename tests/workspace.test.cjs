@@ -10,6 +10,7 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
     keys = []
   const app = createService({
     origin,
+    deviceName: 'Mac mini',
     security: await fixture(password),
     browser: { async shutdown() {} },
     terminal(ws) {
@@ -35,9 +36,11 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
   await page.fill('#key', password)
   await page.click('#login button')
   await page.waitForSelector('#status.good')
-  for (const id of ['#new', '#tmuxHint'])
-    assert.equal(await page.locator(id).evaluate((el) => el.hidden), process.platform === 'win32')
-  assert.ok((await page.textContent('#status')).includes(require('../src/platform').terminalName))
+  assert.equal(await page.locator('#new').count(), 0)
+  assert.equal(await page.textContent('#status'), 'Mac mini')
+  assert.equal(await page.title(), 'MiniDesk · Mac mini')
+  assert.equal(await page.isVisible('#tmuxHint'), process.platform !== 'win32')
+  if (process.platform !== 'win32') assert.match(await page.textContent('#tmuxKeys'), /新建窗口/)
   await page.waitForFunction(() =>
     document.querySelector('.xterm-rows > div:last-child')?.textContent.includes('Last line')
   )
@@ -64,17 +67,27 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
       await new Promise((r) => setTimeout(r, 20))
     }, char)
   }
+  await page.keyboard.press('Control+b')
+  await page.keyboard.press('c')
+  await page.keyboard.press('Shift+Enter')
   await page.keyboard.press('Control+Enter')
   await page.keyboard.press('Enter')
   await new Promise((r) => setTimeout(r, 60))
-  assert.equal(keys.join(''), 'AA!:?Z!B：\n\r')
-  await page.evaluate(() => document.fonts.ready)
+  assert.equal(keys.join(''), 'AA!:?Z!B：\x02c\n\n\r')
+  await page.evaluate(() => {
+    document.querySelector('#files').hidden = false
+    return document.fonts.ready
+  })
   for (const [width, height] of [
     [1280, 720],
     [1366, 768],
     [1440, 900],
     [720, 600],
     [390, 740],
+    [375, 667],
+    [320, 568],
+    [1024, 659],
+    [1920, 1080],
   ]) {
     await page.setViewportSize({ width, height })
     await page.evaluate(
@@ -83,6 +96,9 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
     const bounds = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect()
       return {
+        clipped:
+          document.querySelector('#status').clientWidth <
+          document.querySelector('#status').scrollWidth,
         header: box('header').height,
         footer: box('footer').height,
         gap: box('footer').top - box('.xterm-screen').bottom,
@@ -90,11 +106,26 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
         scroll: document.documentElement.scrollHeight,
       }
     })
-    if (width >= 720) assert.ok(bounds.header <= 46, JSON.stringify(bounds))
+    assert.ok(bounds.header <= 46, JSON.stringify(bounds))
     assert.equal(bounds.footer, 29)
+    assert.equal(bounds.clipped, false, String(width))
     assert.ok(
-      bounds.gap >= 4 && bounds.overflow <= 0 && bounds.scroll <= height,
+      Math.abs(bounds.gap - 6) < 0.6 && bounds.overflow <= 0 && bounds.scroll <= height,
       JSON.stringify(bounds)
+    )
+  }
+  await page.evaluate(() => {
+    document.querySelector('aside').hidden = false
+  })
+  for (const height of [768, 771, 879, 900]) {
+    await page.setViewportSize({ width: 1280, height })
+    await page.waitForFunction(
+      () =>
+        Math.abs(
+          document.querySelector('footer').getBoundingClientRect().top -
+            document.querySelector('.xterm-screen').getBoundingClientRect().bottom -
+            6
+        ) < 0.6
     )
   }
 })
