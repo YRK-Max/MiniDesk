@@ -1,7 +1,6 @@
 import type { ListedFile } from '../src/files/listing.cts'
 type Responses = { list: ListedFile[]; prepare: { url: string; name: string } }
-import { $, post } from './shared.js'
-import { failure } from './security.js'
+import { $, post, failure } from './shared.js'
 const format = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' })
 const compare = new Intl.Collator('zh-CN', { numeric: true })
 function size(bytes: number) {

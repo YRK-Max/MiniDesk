@@ -702,3 +702,60 @@ body.browserOnly :is(#terminal, #divider, #chrome, #hideChrome, #full, footer) {
   height: 3px;
   border-block: 1px solid #172321;
 }
+
+#startup {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  background: #101416;
+  color: #a3b8b5;
+  font-size: 13px;
+  z-index: 5;
+}
+#startup .brand svg {
+  width: 155px;
+  height: 23px;
+}
+#startup .brand {
+  position: relative;
+}
+#startup:not(.failed) .brand::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 16px;
+  height: 22px;
+  background: #101416;
+  animation: cursorBlink 1.1s steps(1, end) infinite;
+}
+@keyframes cursorBlink {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  56% {
+    opacity: 0.91;
+  }
+}
+#startup a {
+  position: absolute;
+  top: calc(50% + 48px);
+  color: #98efc6;
+}
+#startup:not(.failed) a {
+  animation: showRetry 0s 10s backwards;
+}
+@keyframes showRetry {
+  from {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #startup:not(.failed) .brand::after {
+    display: none;
+  }
+}

@@ -3,7 +3,7 @@ import { bindFiles } from './files.js'
 import { $, post } from './shared.js'
 import { start, stop, updateDisplay } from './terminal.js'
 import { closeView } from './browser.js'
-import { bindSecurity, failure } from './security.js'
+import { bindSecurity } from './security.js'
 
 let active = false,
   deadline = 0,
@@ -72,7 +72,8 @@ async function validate(path = 'check') {
     checking = false
   }
 }
-function begin({ remaining, workspace }: SessionState) {
+export function begin({ remaining, workspace }: SessionState, initialLatency: number) {
+  latency(initialLatency)
   if (active) return
   active = true
   deadline = Date.now() + remaining
@@ -122,40 +123,6 @@ setInterval(() => {
   if (active && !document.hidden) validate()
 }, 15000)
 bindFiles(expired)
-$('login', 'form').onsubmit = async (e) => {
-  e.preventDefault()
-  const submit = $('login', 'form').querySelector('button')!
-  submit.disabled = true
-  $('error').textContent = ''
-  try {
-    const r = await post(
-      'login',
-      JSON.stringify({
-        username: $('username', 'input').value.trim(),
-        password: $('key', 'input').value,
-      })
-    )
-    if (r.ok) return begin(await r.json())
-    $('error').textContent = failure(r)
-  } catch {
-    $('error').textContent = '无法连接服务'
-  } finally {
-    $('key', 'input').value = ''
-    submit.disabled = false
-  }
-}
-const checkStarted = performance.now()
-post('check')
-  .then(async (r) => {
-    if (r.ok || r.status === 403) latency(performance.now() - checkStarted)
-    if (r.headers.get('X-MiniDesk-Trial') === '1') {
-      document.title = 'MiniDesk · 本机试用'
-      $('login', 'form').querySelector('h2')!.textContent = '登录试用工作台'
-    }
-    if (r.ok) return begin(await r.json())
-    $('login', 'form').hidden = false
-  })
-  .catch(() => ($('login', 'form').hidden = false))
 $('logout', 'button').onclick = async () => {
   cover(true)
   try {

@@ -1,7 +1,7 @@
 import type { SessionState } from '../src/auth.cts'
 import { validPassword, passwordHint } from './password-policy.mjs'
 import { bindPreferences } from './preferences.js'
-import { $, post } from './shared.js'
+import { $, post, failure } from './shared.js'
 function time(value: number) {
   return new Date(value).toLocaleString('zh-CN', { hour12: false })
 }
@@ -31,13 +31,6 @@ function row(
 }
 function source(s: string) {
   return s === 'unknown' ? '来源未核实' : s
-}
-export function failure(r: Response) {
-  if (r.status === 429)
-    return '尝试过于频繁，请在 ' + (Number(r.headers.get('Retry-After')) || 1) + ' 秒后重试。'
-  if (r.status === 403) return '用户名或密码错误。'
-  if (r.status === 400) return '请检查输入内容。'
-  return '服务暂时不可用，请稍后重试。'
 }
 export function bindSecurity(expired: () => void, applySettings: (state: SessionState) => void) {
   const settings = $('settings', 'dialog'),

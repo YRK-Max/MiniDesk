@@ -7,6 +7,8 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/desk/favicon/favicon-16x16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/desk/favicon/apple-touch-icon.png" />
   <title>MiniDesk</title>
+  <link rel="modulepreload" href="shared.js" />
+  <script type="module" src="boot.js"></script>
   <link rel="stylesheet" href="xterm.css" />
   <link rel="stylesheet" href="fonts.css" />
   <link rel="stylesheet" href="noto/index.css" />
@@ -23,6 +25,15 @@
     </symbol>
   </svg>
   <div id="curtain" aria-hidden="true">MiniDesk</div>
+  <div id="startup">
+    <strong class="brand">
+      <svg role="img" aria-label="MiniDesk" viewBox="0 0 62 9" shape-rendering="crispEdges">
+        <use href="#wordmark" />
+      </svg>
+    </strong>
+    <span id="startupText" role="status">正在连接工作台…</span>
+    <a href="./">重新加载</a>
+  </div>
   <form id="login" hidden>
     <strong class="brand">
       <svg role="img" aria-label="MiniDesk" viewBox="0 0 62 9" shape-rendering="crispEdges">
@@ -298,10 +309,6 @@
     </div>
     <span id="note" role="status"></span>
   </footer>
-  <script src="xterm.js"></script>
-  <script src="unicode.js"></script>
-  <script src="fit.js"></script>
-  <script type="module" src="app.js"></script>
   <dialog id="settings" aria-labelledby="settingsTitle">
     <div class="securityHead">
       <h2 id="settingsTitle">系统设置</h2>

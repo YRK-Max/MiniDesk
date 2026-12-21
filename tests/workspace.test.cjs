@@ -182,3 +182,63 @@ test('Shift input and terminal geometry on desktop and narrow displays', async (
   await page.keyboard.press('Tab')
   assert.equal(await page.locator('#engine:focus-visible').count(), 1)
 })
+
+test('login precedes terminal scripts and an interrupted startup can be retried', async (t) => {
+  const origin = 'http://127.0.0.1:29584',
+    password = 'temporary-passwordA1!'
+  const app = createService({ origin, security: await fixture(password), terminal() {} })
+  app.server.listen(29584, '127.0.0.1')
+  await once(app.server, 'listening')
+  const browser = await launchClient()
+  t.after(async () => {
+    await browser.close()
+    await app.stop()
+  })
+  const page = await browser.newPage()
+  page.setDefaultTimeout(6000)
+  let requested = false
+  await page.route(
+    '**/xterm.js',
+    (r) => {
+      requested = true
+      return r.abort()
+    },
+    { times: 1 }
+  )
+  const gate = Promise.withResolvers()
+  await page.route(
+    '**/desk/check',
+    async (r) => {
+      await gate.promise
+      await r.continue()
+    },
+    { times: 1 }
+  )
+  await page.goto(origin + '/desk/')
+  await page.waitForSelector('#startup')
+  assert.ok(!(await page.isVisible('#login')))
+  assert.equal(
+    await page.evaluate(
+      () => getComputedStyle(document.querySelector('#startup .brand'), '::after').animationName
+    ),
+    'cursorBlink'
+  )
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(
+    await page.evaluate(
+      () => getComputedStyle(document.querySelector('#startup .brand'), '::after').display
+    ),
+    'none'
+  )
+  gate.resolve()
+  await page.fill('#username', 'tester')
+  await page.fill('#key', password)
+  assert.equal(requested, false)
+  await page.click('#login button')
+  await page.waitForSelector('#startup.failed a')
+  assert.equal(requested, true)
+  assert.ok(!(await page.isVisible('main')))
+  await page.click('#startup a')
+  await page.waitForSelector('#status.good')
+  assert.ok(!(await page.isVisible('#startup')))
+})

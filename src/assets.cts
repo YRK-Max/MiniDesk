@@ -3,13 +3,22 @@ const path: typeof import('node:path') = require('node:path')
 const { root }: import('./config.cts').API = require('./config.cts')
 // Only browser assets are public. Never serve the project directory.
 const files = new Map<string, string>()
-const scripts = new Map<string, string>()
+const { gzipSync }: typeof import('node:zlib') = require('node:zlib')
+const { createHash }: typeof import('node:crypto') = require('node:crypto')
+function prepare(source: string) {
+  return {
+    source,
+    gzip: gzipSync(source),
+    etag: 'W/"' + createHash('sha256').update(source).digest('hex') + '"',
+  }
+}
+const textAssets = new Map<string, ReturnType<typeof prepare>>()
 const { stripTypeScriptTypes }: typeof import('node:module') = require('node:module')
 for (const file of fs.readdirSync(path.join(root, 'public'))) {
   if (/^[\w-]+\.css$/.test(file)) files.set('/desk/' + file, 'public/' + file)
   if (/^[\w-]+\.ts$/.test(file)) {
     const source = fs.readFileSync(path.join(root, 'public', file), 'utf8')
-    scripts.set('/desk/' + file.slice(0, -3) + '.js', stripTypeScriptTypes(source))
+    textAssets.set('/desk/' + file.slice(0, -3) + '.js', prepare(stripTypeScriptTypes(source)))
   }
 }
 for (const file of fs.readdirSync(path.join(root, 'public', 'fonts'))) {
@@ -46,11 +55,38 @@ const contentTypes: Record<string, string> = {
   '.txt': 'text/plain',
   '': 'text/plain',
 }
-function serve(url: string, res: import('node:http').ServerResponse) {
-  const script = scripts.get(url)
-  if (script !== undefined) {
-    res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-    res.end(script)
+// Prepare fixed bundles once. Keep editable HTML and local styles served from disk.
+for (const [url, file] of files) {
+  if (
+    file.endsWith('.js') ||
+    file.endsWith('.mjs') ||
+    (file.startsWith('node_modules/') && file.endsWith('.css'))
+  ) {
+    textAssets.set(url, prepare(fs.readFileSync(path.join(root, file), 'utf8')))
+  }
+}
+function serve(
+  url: string,
+  res: import('node:http').ServerResponse,
+  headers: import('node:http').IncomingHttpHeaders = {}
+) {
+  const asset = textAssets.get(url)
+  if (asset) {
+    res.setHeader('Content-Type', contentTypes[path.extname(url)] + '; charset=utf-8')
+    res.setHeader('Vary', 'Accept-Encoding')
+    res.setHeader('Cache-Control', 'public, no-cache')
+    res.setHeader('ETag', asset.etag)
+    if (headers['if-none-match'] === asset.etag) {
+      res.statusCode = 304
+      res.end()
+    } else if (
+      /(?:^|,)\s*gzip\s*(?:;\s*q=(?:1(?:\.0*)?|0\.\d*[1-9]\d*)\s*)?(?:,|$)/i.test(
+        headers['accept-encoding'] || ''
+      )
+    ) {
+      res.setHeader('Content-Encoding', 'gzip')
+      res.end(asset.gzip)
+    } else res.end(asset.source)
     return true
   }
   const file = files.get(url)

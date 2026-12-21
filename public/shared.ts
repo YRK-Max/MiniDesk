@@ -27,3 +27,11 @@ export type RequestAction = (
   title: string,
   detail: string
 ) => void
+
+export function failure(r: Response) {
+  if (r.status === 429)
+    return '尝试过于频繁，请在 ' + (Number(r.headers.get('Retry-After')) || 1) + ' 秒后重试。'
+  if (r.status === 403) return '用户名或密码错误。'
+  if (r.status === 400) return '请检查输入内容。'
+  return '服务暂时不可用，请稍后重试。'
+}

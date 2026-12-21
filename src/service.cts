@@ -128,7 +128,7 @@ function createService({
       })
       return res.end(miSans)
     }
-    if (req.method === 'GET' && serve(req.url, res)) return
+    if (req.method === 'GET' && serve(req.url, res, req.headers)) return
     if (req.method !== 'POST' || req.headers.origin !== expected) return fail()
     if (!req.url.startsWith('/desk/')) return fail()
     try {

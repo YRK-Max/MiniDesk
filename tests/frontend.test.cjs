@@ -63,3 +63,28 @@ test('service events contain only operational fields and safe error codes', () =
   assert.equal(entries[5].level, 'info')
   for (const row of entries) assert.ok(Number.isFinite(Date.parse(row.time)))
 })
+
+test('public scripts negotiate gzip and revalidate using the content tag', () => {
+  function request(headers) {
+    const result = {
+      statusCode: 200,
+      setHeader(k, v) {
+        this[k] = v
+      },
+      end(body) {
+        this.body = body
+      },
+    }
+    assert.ok(serve('/desk/xterm.js', result, headers))
+    return result
+  }
+  const raw = request({ 'accept-encoding': 'br, gzip;q=0' })
+  const compressed = request({ 'accept-encoding': 'gzip, deflate, br' })
+  assert.equal(raw['Content-Encoding'], undefined)
+  assert.equal(compressed['Content-Encoding'], 'gzip')
+  assert.equal(compressed.Vary, 'Accept-Encoding')
+  assert.equal(require('node:zlib').gunzipSync(compressed.body).toString(), raw.body)
+  assert.ok(compressed.body.length < raw.body.length / 2)
+  assert.equal(request({ 'if-none-match': raw.ETag }).statusCode, 304)
+  assert.equal(request({ 'if-none-match': '"previous"' }).statusCode, 200)
+})
