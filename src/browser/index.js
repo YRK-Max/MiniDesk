@@ -322,6 +322,7 @@ function createBrowser(profile, options) {
         if (alive()) return current ? select(current) : blank()
       })
       .catch(() => {
+        frames.startupFailed()
         warn('专用 Chrome 启动失败')
         socket.close(4010)
       })

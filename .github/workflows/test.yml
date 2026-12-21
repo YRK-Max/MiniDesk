@@ -22,6 +22,7 @@ jobs:
         run: command -v tmux || brew install tmux
       - run: npm ci
       - run: npm run format:check
+      - run: npm run typecheck
       - run: npm test
       - run: npm run test:deploy
       - if: runner.os == 'Windows'

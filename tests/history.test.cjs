@@ -59,24 +59,29 @@ test(
       rail = page.locator('#historyRail')
     await thumb.waitFor()
     const box = await rail.boundingBox()
-    async function drag(fraction) {
+    async function drag(fraction, ready) {
       const handle = await thumb.boundingBox()
       await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
       await page.mouse.down()
       await page.mouse.move(box.x + 6, box.y + box.height * fraction, { steps: 6 })
       await page.mouse.up()
-      await page.waitForTimeout(360)
+      // tmux processes the final seek asynchronously, especially under CI load.
+      const deadline = Date.now() + 3000
+      while (!ready() && Date.now() < deadline) await page.waitForTimeout(60)
     }
     const state = () =>
       tmux('display-message', '-p', '#{history_size}:#{scroll_position}:#{pane_mode}').split(':')
-    await drag(0)
+    await drag(0, () => {
+      const [size, pos, mode] = state()
+      return mode === 'copy-mode' && pos === size
+    })
     const [size, position, mode] = state()
     assert.ok(Number(size) > 400)
     assert.equal(mode, 'copy-mode')
     assert.equal(position, size)
-    await drag(0.5)
+    await drag(0.5, () => Math.abs(Number(state()[1]) - Number(size) / 2) < 2)
     assert.ok(Math.abs(Number(state()[1]) - Number(size) / 2) < 2)
-    await drag(1)
+    await drag(1, () => state()[2] === '')
     assert.equal(state()[2], '')
     await page.waitForFunction(() =>
       document.activeElement.classList.contains('xterm-helper-textarea')
@@ -92,7 +97,7 @@ test(
     await page.waitForTimeout(300)
     await rail.hover()
     await page.waitForSelector('#historyRail.appScroll')
-    await drag(0)
+    await drag(0, () => /27/.test(tmux('capture-pane', '-p')))
     assert.match(tmux('capture-pane', '-p'), /27/)
   }
 )

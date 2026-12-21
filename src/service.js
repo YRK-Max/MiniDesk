@@ -4,7 +4,8 @@ const { createAuth } = require('./auth')
 const { createSource } = require('./security/source')
 const { bucket } = require('./security/limits')
 const { serve } = require('./assets')
-const { stream } = require('./browser/frames')
+const { createMetrics } = require('./metrics.cts')
+const { stream } = require('./browser/frames.cts')
 function createService({
   origin,
   trial = false,
@@ -22,8 +23,10 @@ function createService({
   const secure = url.protocol === 'https:'
   if (!secure && url.hostname !== '127.0.0.1') throw Error('HTTP only permitted on loopback')
   const source = createSource(secure)
+  const metrics = createMetrics()
   const auth = createAuth({
     ...security,
+    readMetrics: () => metrics.snapshot(ws.clients),
     localPort: url.port,
     remote,
     secure,
@@ -101,6 +104,16 @@ function createService({
       type: 'services',
       list: services.map(({ port, name, quick }) => ({ port, name, quick })),
     })
+  // Isolate a failed handler to its own socket, including asynchronous startup errors.
+  async function startChannel(socket, start, code) {
+    try {
+      await start(socket)
+    } catch (error) {
+      metrics.failure('channel')
+      console.error('Channel startup failed', error?.code || error?.name)
+      socket.close(code)
+    }
+  }
   function preview(socket) {
     socket.on('message', function startBrowser(raw) {
       if (socket.readyState !== 1) return
@@ -114,12 +127,11 @@ function createService({
       socket.off('message', startBrowser)
       socket.previewReady = true
       socket.send(serviceList())
-      try {
-        browser.attach(socket, { width: m.width, height: m.height }, stream(socket))
-      } catch (err) {
-        console.error('Browser start', err.code || err.name)
-        socket.close(4010)
-      }
+      startChannel(
+        socket,
+        () => browser.attach(socket, { width: m.width, height: m.height }, stream(socket, metrics)),
+        4010
+      )
     })
   }
   const handlers = new Map([
@@ -152,7 +164,7 @@ function createService({
       c.route = req.url
       c.session = session
       c.on('error', () => c.terminate())
-      handle(c)
+      startChannel(c, () => handle(c), 1011)
     })
   })
   let shutdown = Promise.resolve()
@@ -187,6 +199,7 @@ function createService({
   }
   let ticks = 0
   const timer = setInterval(() => {
+    metrics.sample()
     auth.expire()
     if (++ticks % 10) return
     for (const s of ws.clients) {

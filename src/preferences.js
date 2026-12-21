@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const { randomUUID, createHash } = require('node:crypto')
 const { z } = require('zod')
 const { schema, load, validate, tools } = require('./config')
-const { terminalName } = require('./platform')
+const { runtimeInfo } = require('./metrics.cts')
 const editable = z.strictObject({
   deviceName: schema.shape.deviceName,
   fontSize: schema.shape.terminal.shape.fontSize,
@@ -36,6 +36,7 @@ function checkFolders(c) {
 }
 const version = (c) => createHash('sha256').update(JSON.stringify(c)).digest('hex')
 function preferences(target, active, apply) {
+  const runtime = () => runtimeInfo(active)
   function read(viaRemote = false) {
     const saved = load(target)
     const remote = viaRemote || !!active.server.origin
@@ -46,18 +47,7 @@ function preferences(target, active, apply) {
       folders: saved.files.roots.map((r) => r.name),
       remote,
       roots: remote ? undefined : saved.files.roots,
-      runtime: {
-        platform: process.platform,
-        arch: process.arch,
-        node: process.version,
-        version: require('../package.json').version,
-        uptime: Math.floor(process.uptime()),
-        memory: Math.round(process.memoryUsage.rss() / 1048576),
-        port: active.server.port,
-        terminal: active.terminal.enabled ? terminalName : null,
-        browser: active.browser.enabled,
-        files: active.files.enabled,
-      },
+      runtime: runtime(),
     }
   }
   function save({ revision, config }, session) {
@@ -123,6 +113,6 @@ function preferences(target, active, apply) {
       active = checked
     }
   }
-  return { read, save }
+  return { read, save, runtime }
 }
 module.exports = { preferences, checkFolders }

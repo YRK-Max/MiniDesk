@@ -210,7 +210,25 @@ dialog button:disabled,
   background: #10191b;
   padding: 12px;
 }
+#sampleStatus {
+  margin-left: auto;
+  color: #98efc6;
+  font-variant-numeric: tabular-nums;
+}
+#sampleStatus.error {
+  color: #ffb092;
+}
+#metricHelp {
+  color: #afbfbd;
+  font-size: 12px;
+  line-height: 1.65;
+}
+#metricHelp summary {
+  cursor: pointer;
+}
 #metrics dd {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   font-size: 18px;
   color: #98efc6;
   font-weight: 600;

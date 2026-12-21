@@ -113,7 +113,10 @@ async function run() {
       (c) => {
         const canvas = document.querySelector('#screen')
         const rgb = canvas.getContext('2d').getImageData(60, 60, 1, 1).data
-        return rgb[c] > 200 && rgb[(c + 1) % 3] < 60 && rgb[(c + 2) % 3] < 60
+        // Wide-gamut Chrome captures can map CSS green to RGB(118, 251, 76).
+        // Require a bright, dominant primary so stale frames still fail the test.
+        const other = Math.max(rgb[(c + 1) % 3], rgb[(c + 2) % 3])
+        return rgb[c] > 200 && rgb[c] - other > 120
       },
       channel,
       { timeout: 3500 }

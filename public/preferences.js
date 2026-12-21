@@ -1,44 +1,15 @@
+import { bindRuntime } from './runtime.js'
 import { folderEditor } from './folder-editor.js'
 import { bindRemote } from './remote.js'
 import { serviceEditor } from './service-editor.js'
 import { $, post } from './shared.js'
 const numbers = ['idleMinutes', 'sessionHours', 'maxSessions']
 const switches = { terminal: 'allowTerminal', browser: 'allowBrowser', files: 'allowFiles' }
-function metric(parent, label, value) {
-  const item = document.createElement('div'),
-    name = document.createElement('dt'),
-    data = document.createElement('dd')
-  name.textContent = label
-  data.textContent = value
-  item.append(name, data)
-  parent.append(item)
-}
-function render({ platform, arch, node, version, uptime, memory, port, terminal, browser, files }) {
-  const cards = $('metrics'),
-    list = $('modules')
-  cards.replaceChildren()
-  list.replaceChildren()
-  const duration =
-    uptime < 60
-      ? uptime + ' 秒'
-      : Math.floor(uptime / 3600) + ' 时 ' + Math.floor((uptime % 3600) / 60) + ' 分'
-  metric(cards, '运行时长', duration)
-  metric(cards, '服务内存', memory + ' MB')
-  metric(cards, '本机端口', port)
-  metric(
-    list,
-    '操作系统',
-    { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }[platform] + ' · ' + arch
-  )
-  metric(list, '服务版本', 'MiniDesk ' + version + ' / Node.js ' + node)
-  metric(list, '终端', terminal || '已关闭')
-  metric(list, '独立浏览器', browser ? '已启用' : '已关闭')
-  metric(list, '只读下载', files ? '已启用' : '已关闭')
-}
 export function bindPreferences(request, expired) {
   const buttons = [...$('settingsTabs').querySelectorAll('button')]
   const editor = serviceEditor()
   const dirs = folderEditor()
+  const runtime = bindRuntime(expired)
   const remote = bindRemote(request, expired)
   let originalShell,
     original,
@@ -55,6 +26,8 @@ export function bindPreferences(request, expired) {
     }
     $('settings').scrollTop = 0
     remote.hide()
+    runtime.pause()
+    if (page === 'runtime') return runtime.refresh()
     if (page === 'remotePanel') return remote.show()
     if (page === 'accountSettings') return
     $('saveOptions').disabled = true
@@ -64,7 +37,6 @@ export function bindPreferences(request, expired) {
       if (!r.ok) throw Error()
       const result = await r.json()
       if (id !== sequence) return
-      if (page === 'runtime') return render(result.runtime)
       const { config, remote, pending } = result
       revision = result.revision
       original = config
@@ -89,7 +61,6 @@ export function bindPreferences(request, expired) {
     }
   }
   for (const b of buttons) b.onclick = () => select(b.dataset.page)
-  $('refreshRuntime').onclick = () => select('runtime')
   $('options').onsubmit = (e) => {
     e.preventDefault()
     if ($('saveOptions').disabled) return

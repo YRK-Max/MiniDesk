@@ -103,6 +103,7 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   const api = (key, body = {}) =>
     page.request.post(origin + '/desk/' + key, { headers: { origin }, data: body })
   assert.equal((await api('preferences')).status(), 403)
+  assert.equal((await api('runtime')).status(), 403)
   const signIn = async () => {
     await page.fill('#username', 'demo')
     await page.fill('#key', secret)
@@ -168,13 +169,27 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   await page.fill('#currentPassword', secret)
   await page.click('#verifyAction .primary')
   await page.waitForFunction(() => document.querySelectorAll('#profileRows article').length === 1)
+  const stats = await (await api('runtime')).json()
+  assert.equal(stats.port, Number(port))
+  for (const field of ['roots', 'revision', 'config', 'services', 'deviceName', 'folders'])
+    assert.ok(!(field in stats))
+  let polls = 0
+  page.on('request', (r) => {
+    if (r.url() === origin + '/desk/runtime') polls++
+  })
   await page.click('[data-page=runtime]')
   await page.waitForSelector('#metrics dd')
   assert.ok((await page.textContent('#metrics')).includes(port))
+  assert.equal(await page.locator('#metrics dd').count(), 9)
+  await page.waitForResponse((r) => r.url() === origin + '/desk/runtime')
+  assert.ok(polls >= 2)
   await shot('status', '#settings')
+  const stoppedAt = polls
   await page.click('[data-page=options]')
   await page.waitForSelector('#saveOptions:enabled')
   await shot('settings', '#settings')
+  await page.waitForTimeout(2200)
+  assert.equal(polls, stoppedAt)
   const current = await (await api('preferences')).json()
   assert.ok(!JSON.stringify(current).includes(target.dir))
   const update = { revision: current.revision, config: current.config }

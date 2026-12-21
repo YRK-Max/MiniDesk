@@ -12,7 +12,14 @@ test('origin, login, single sign-on and logout', async (t) => {
     },
     async shutdown() {},
   }
-  const app = createService({ origin, security: await fixture('demo-password-testA1!'), browser })
+  const app = createService({
+    origin,
+    security: { ...(await fixture('demo-password-testA1!')), preferences: { runtime: () => ({}) } },
+    browser,
+    async terminal() {
+      throw Error('test failure')
+    },
+  })
   app.server.listen(29577, '127.0.0.1')
   await once(app.server, 'listening')
   t.after(() => app.stop())
@@ -59,6 +66,14 @@ test('origin, login, single sign-on and logout', async (t) => {
   })
   assert.equal(JSON.parse(messages[0]).type, 'services')
   const closed = once(ws, 'close')
+  const broken = new WebSocket(origin.replace('http', 'ws') + '/desk/term', {
+    origin,
+    headers: { cookie },
+  })
+  assert.equal((await once(broken, 'close', { signal: AbortSignal.timeout(3000) }))[0], 1011)
+  const report = await (await post('runtime')).json()
+  assert.equal(report.errors.channel, 1)
+  assert.equal(report.views, 1)
   const first = cookie
   async function signIn(password = 'demo-password-testA1!') {
     cookie = ''
@@ -89,7 +104,11 @@ test('idle sockets close even when checks and output continue', async (t) => {
   const origin = 'http://127.0.0.1:29578'
   const app = createService({
     origin,
-    security: { ...(await fixture('demo-password-testA1!')), idleMs: 450 },
+    security: {
+      ...(await fixture('demo-password-testA1!')),
+      idleMs: 450,
+      preferences: { runtime: () => ({}) },
+    },
     browser: { async shutdown() {} },
     terminal(ws) {
       const timer = setInterval(() => {
@@ -113,7 +132,9 @@ test('idle sockets close even when checks and output continue', async (t) => {
   })
   await once(ws, 'open')
   const closed = once(ws, 'close', { signal: AbortSignal.timeout(3000) })
-  const check = () => fetch(origin + '/desk/check', { method: 'POST', headers: { origin, cookie } })
+  const check = () =>
+    fetch(origin + '/desk/runtime', { method: 'POST', headers: { origin, cookie } })
+  assert.equal((await (await check()).json()).terminals, 1)
   const timer = setInterval(check, 100)
   t.after(() => clearInterval(timer))
   assert.equal((await closed)[0], 4001)

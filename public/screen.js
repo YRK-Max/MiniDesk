@@ -1,3 +1,5 @@
+import { decodeHeader, HEADER_BYTES } from './frame-codec.mjs'
+/** @param {Blob} blob */
 async function decodeFrame(blob) {
   try {
     return await createImageBitmap(blob)
@@ -14,24 +16,23 @@ async function decodeFrame(blob) {
   }
 }
 
-// The 16-byte big-endian header is written by src/browser/frames.js.
+/** @param {HTMLCanvasElement} screenEl @param {ArrayBuffer} data @param {()=>boolean} active */
 export async function drawFrame(screenEl, data, active) {
-  const header = new DataView(data, 0, 16)
-  const id = header.getUint32(0)
-  const [w, h, x, y, width, height] = Array.from({ length: 6 }, (_, i) =>
-    header.getUint16(4 + 2 * i)
+  const { id, w, h, x, y, width, height } = decodeHeader(data)
+  const img = await decodeFrame(
+    new Blob([new Uint8Array(data, HEADER_BYTES)], { type: 'image/webp' })
   )
-  const img = await decodeFrame(new Blob([new Uint8Array(data, 16)], { type: 'image/webp' }))
-  if (!active()) {
-    img.close?.()
-    return
+  try {
+    if (!active()) return
+    if (screenEl.width !== w || screenEl.height !== h) {
+      screenEl.width = w
+      screenEl.height = h
+    }
+    const context = screenEl.getContext('2d')
+    if (!context) throw Error('Canvas unavailable')
+    context.drawImage(img, x, y, width, height)
+    return id
+  } finally {
+    if ('close' in img) img.close()
   }
-  if (screenEl.width !== w || screenEl.height !== h) {
-    screenEl.width = w
-    screenEl.height = h
-  }
-  screenEl.getContext('2d').drawImage(img, x, y, width, height)
-  img.close?.()
-
-  return id
 }
