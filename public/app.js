@@ -24,6 +24,7 @@ function applySettings({ remaining, workspace }) {
   deadline = Date.now() + remaining
   if (current.revision === workspace.revision) return
   if (current.terminal !== workspace.terminal) return location.reload()
+  if (current.fileRevision !== workspace.fileRevision) $('filePanel').close()
   current = workspace
   if (!workspace.browser && $('chrome').classList.contains('on')) $('hideChrome').click()
   if (!workspace.files) $('filePanel').close()
@@ -50,7 +51,9 @@ function begin({ remaining, workspace }) {
   active = true
   deadline = Date.now() + remaining
   $('settingsTabs').hidden = !workspace.settings
-  $('remoteTab').hidden = !workspace.remoteControl
+  $('remoteTab').hidden = !workspace.remoteView
+  $('remoteTab').dataset.readOnly = String(!workspace.remoteControl)
+  $('manageFolders').hidden = !workspace.settings
   current = workspace
   start(workspace)
   cover(document.hidden)

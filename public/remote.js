@@ -78,7 +78,8 @@ export function bindRemote(request, expired) {
     clearTimeout(timer)
     note.textContent = ''
     try {
-      const r = await post(test ? 'remote-test' : 'remote-status')
+      const readOnly = $('remoteTab').dataset.readOnly === 'true'
+      const r = await post(readOnly ? 'remote-summary' : test ? 'remote-test' : 'remote-status')
       if (id !== epoch) return
       if (r.status === 403) return expired()
       if (!r.ok) throw Error()
@@ -105,16 +106,24 @@ export function bindRemote(request, expired) {
               : check
                 ? '连接检查未通过'
                 : '等待验证外网入口'
-      note.textContent = data.error
+      note.textContent = data.readOnly
+        ? '当前通过外网访问。请在部署主机打开 http://127.0.0.1:' +
+          data.localPort +
+          '/desk/ 登录后管理连接。'
+        : data.error
+      $('stopRemote').hidden = !!data.readOnly
       if (live) {
-        $('copyRemote').hidden = $('testRemote').hidden = !c
+        $('copyRemote').hidden = !c
+        $('testRemote').hidden = !c || !!data.readOnly
         $('remoteAddress').textContent = c ? c.origin + '/desk/' : '请移除旧配置后重新设置。'
-        $('remoteRoute').textContent = c
-          ? titles[c.mode] +
-            (c.relayPort ? ' · 中转端口 ' + c.relayPort : '') +
-            ' → 127.0.0.1:' +
-            c.ingress
-          : ''
+        $('remoteRoute').textContent = data.readOnly
+          ? titles[c.mode] + ' · 只读'
+          : c
+            ? titles[c.mode] +
+              (c.relayPort ? ' · 中转端口 ' + c.relayPort : '') +
+              ' → 127.0.0.1:' +
+              c.ingress
+            : ''
         $('remoteChecks').replaceChildren()
         if (c)
           for (const [label, key] of [

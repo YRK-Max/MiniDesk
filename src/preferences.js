@@ -11,6 +11,8 @@ const editable = z.strictObject({
   files: z.boolean(),
   security: schema.shape.security,
   services: schema.shape.services.optional(),
+  roots: schema.shape.files.shape.roots.optional(),
+  keepRoots: z.array(z.int().min(0).max(31)).max(32).optional(),
 })
 function summarize(c) {
   return {
@@ -36,12 +38,14 @@ const version = (c) => createHash('sha256').update(JSON.stringify(c)).digest('he
 function preferences(target, active, apply) {
   function read(viaRemote = false) {
     const saved = load(target)
+    const remote = viaRemote || !!active.server.origin
     return {
       revision: version(saved),
       config: summarize(saved),
       pending: version(active) !== version(saved),
       folders: saved.files.roots.map((r) => r.name),
-      remote: viaRemote || !!active.server.origin,
+      remote,
+      roots: remote ? undefined : saved.files.roots,
       runtime: {
         platform: process.platform,
         arch: process.arch,
@@ -58,6 +62,11 @@ function preferences(target, active, apply) {
   }
   function save({ revision, config }, session) {
     const parsed = editable.safeParse(config)
+    if (
+      !parsed.success &&
+      parsed.error.issues.some((i) => ['roots', 'keepRoots'].includes(i.path[0]))
+    )
+      return '请检查目录名称和绝对路径，最多可授权 32 个目录。'
     if (!parsed.success)
       return parsed.error.issues.some((i) => i.path[0] === 'services')
         ? '请检查服务名、主机名和端口，最多可保存 64 项。'
@@ -71,6 +80,18 @@ function preferences(target, active, apply) {
     )
       return '新增访问权限请在主机上配置。'
     if (apply && version(active) !== revision) return '主机配置已在外部修改，请先重启 MiniDesk。'
+    if (next.roots) {
+      if (active.server.origin || session?.edge || next.keepRoots)
+        return '新增或编辑目录请在主机上操作。'
+      const distinct = (key) =>
+        new Set(next.roots.map((r) => r[key].normalize())).size === next.roots.length
+      if (!distinct('name') || !distinct('path')) return '请勿重复添加目录名称或路径。'
+      c.files.roots = next.roots
+    }
+    if (next.keepRoots) {
+      if (next.keepRoots.some((i) => i >= c.files.roots.length)) return '请刷新目录列表。'
+      c.files.roots = c.files.roots.filter((_, i) => next.keepRoots.includes(i))
+    }
     if (next.services) {
       const { address } = require('./browser/address').createAddress({ services: next.services })
       if (next.services.some((entry) => !address(String(entry.port))))
@@ -86,7 +107,7 @@ function preferences(target, active, apply) {
     try {
       checked = validate(c, target)
       bin = tools(checked)
-      checkFolders(c)
+      checkFolders(next.roots ? { files: { enabled: true, roots: c.files.roots } } : c)
     } catch (e) {
       return e.code ? '请检查主机目录权限。' : e.message
     }

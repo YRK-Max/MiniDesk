@@ -66,7 +66,23 @@
     <button id="logout">退出</button>
   </header>
   <main hidden>
-    <div id="terminal"><div id="terminalViewport"></div></div>
+    <div id="terminal">
+      <div id="terminalViewport"></div>
+      <div
+        id="historyRail"
+        hidden
+        role="scrollbar"
+        aria-label="当前窗格的终端历史"
+        aria-controls="terminalViewport"
+        tabindex="0"
+        aria-orientation="vertical"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="100"
+      >
+        <div id="historyThumb"></div>
+      </div>
+    </div>
     <div id="divider" hidden></div>
     <aside hidden>
       <div id="browserBar" hidden>
@@ -257,7 +273,32 @@
         <input type="checkbox" id="allowFiles" />
         只读下载
       </label>
-      <p id="folderSummary"></p>
+      <section id="folderSettings">
+        <div class="securityHead">
+          <h3>下载目录</h3>
+          <button type="button" id="addFolder">＋ 添加目录</button>
+        </div>
+        <p id="folderSummary"></p>
+        <div id="folderRows"></div>
+        <template id="folderTemplate">
+          <div class="folderRow">
+            <input
+              name="folderName"
+              aria-label="目录名称"
+              placeholder="显示名称"
+              maxlength="64"
+              required
+            />
+            <input
+              name="folderPath"
+              aria-label="主机目录路径"
+              placeholder="主机上的绝对路径"
+              required
+            />
+            <button type="button">移除</button>
+          </div>
+        </template>
+      </section>
       <h3>登录限制</h3>
       <div class="optionGrid limits">
         <label>
@@ -457,7 +498,10 @@
         主机文件
         <small>只读</small>
       </h2>
-      <button id="fileClose">关闭</button>
+      <div>
+        <button id="manageFolders" hidden>管理目录</button>
+        <button id="fileClose">关闭</button>
+      </div>
     </div>
     <form id="fileVerify" hidden>
       <label>

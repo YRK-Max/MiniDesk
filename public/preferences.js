@@ -1,3 +1,4 @@
+import { folderEditor } from './folder-editor.js'
 import { bindRemote } from './remote.js'
 import { serviceEditor } from './service-editor.js'
 import { $, post } from './shared.js'
@@ -37,6 +38,7 @@ function render({ platform, arch, node, version, uptime, memory, port, terminal,
 export function bindPreferences(request, expired) {
   const buttons = [...$('settingsTabs').querySelectorAll('button')]
   const editor = serviceEditor()
+  const dirs = folderEditor()
   const remote = bindRemote(request, expired)
   let originalShell,
     original,
@@ -63,7 +65,7 @@ export function bindPreferences(request, expired) {
       const result = await r.json()
       if (id !== sequence) return
       if (page === 'runtime') return render(result.runtime)
-      const { config, folders, remote, pending } = result
+      const { config, remote, pending } = result
       revision = result.revision
       original = config
       originalShell = result.runtime.terminal
@@ -72,11 +74,9 @@ export function bindPreferences(request, expired) {
       for (const key of numbers) $(key).value = config.security[key]
       for (const [key, field] of Object.entries(switches)) {
         $(field).checked = config[key]
-        $(field).disabled = (remote && !config[key]) || (key === 'files' && !folders.length)
+        $(field).disabled = remote && !config[key]
       }
-      $('folderSummary').textContent =
-        (folders.length ? '授权目录 · ' + folders.join('、') : '请先在主机配置中授权下载目录。') +
-        (remote ? ' 新增访问权限请在主机上配置。' : '')
+      dirs.load(result)
       $('pending').textContent = pending
         ? '检测到主机配置文件已修改，请先重启 MiniDesk。'
         : saved
@@ -107,6 +107,11 @@ export function bindPreferences(request, expired) {
     config.services = editor.read()
     if (!config.services) return
     const warnings = []
+    const changes = dirs.changes()
+    if (changes) {
+      Object.assign(config, changes)
+      warnings.push('目录变更将使现有下载授权及链接失效。')
+    }
     if (original.terminal && !config.terminal)
       warnings.push(
         originalShell === 'PowerShell'

@@ -68,7 +68,12 @@ function createAuth({
   }
   function remaining(s) {
     return {
-      workspace: { ...workspace, settings: !!preferences, remoteControl: !!remote && !s.edge },
+      workspace: {
+        ...workspace,
+        settings: !!preferences,
+        remoteControl: !!remote && !s.edge,
+        remoteView: !!remote,
+      },
       remaining: Math.min(s.expires, s.active + idleMs) - Date.now(),
       idleMs,
     }
@@ -175,6 +180,19 @@ function createAuth({
     const action = req.url.slice('/desk/'.length)
     if (action === 'login') return protectedAction(req, res, s, client, action)
     if (!s) return respond(res, 403)
+    if (remote && s.edge && action === 'remote-summary') {
+      const { config, phase, check, checking } = remote.status()
+      if (!config || !s.edge.active) return respond(res, 403)
+      return respond(res, 200, {
+        enabled: true,
+        readOnly: true,
+        phase,
+        check,
+        checking,
+        config: { mode: config.mode, origin: s.edge.origin },
+        localPort,
+      })
+    }
     if (remote && !s.edge) {
       if (action === 'remote-change') return protectedAction(req, res, s, client, action)
       if (action === 'remote-status' || action === 'remote-test') {
@@ -218,8 +236,9 @@ function createAuth({
       return protectedAction(req, res, s, client, action)
     respond(res, 403)
   }
-  function update(next, editor) {
-    if (workspace.files !== next.files.enabled) {
+  function update(next, editor, rootsChanged) {
+    if (rootsChanged || workspace.files !== next.files.enabled) {
+      workspace.fileRevision = (workspace.fileRevision || 0) + 1
       for (const s of sessions.values()) {
         delete s.files
         delete s.filesEnabled

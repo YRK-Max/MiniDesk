@@ -162,7 +162,8 @@ function createService({
     services.splice(0, services.length, ...next.services)
     handlers.set('/desk/term', modules.terminal)
     handlers.set('/desk/view', modules.browser ? preview : null)
-    if (!!fileRoots.length !== next.files.enabled) {
+    const rootsChanged = JSON.stringify(fileRoots) !== JSON.stringify(modules.fileRoots)
+    if (rootsChanged) {
       files.stop()
       fileRoots = modules.fileRoots
       files = require('./files').createFiles(auth, fileRoots)
@@ -182,7 +183,7 @@ function createService({
       ]).then(() => {})
       browser = null
     }
-    auth.update(next, editor)
+    auth.update(next, editor, rootsChanged)
   }
   let ticks = 0
   const timer = setInterval(() => {

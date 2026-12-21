@@ -148,6 +148,12 @@ export function bindSecurity(expired, applySettings) {
     settings.showModal()
     refresh()
   }
+  $('manageFolders').onclick = async () => {
+    $('filePanel').close()
+    settings.showModal()
+    await tabs('options')
+    if (settings.open) $('folderSettings').scrollIntoView({ block: 'start' })
+  }
   $('dismiss').onclick = () => settings.close()
   $('cancelAction').onclick = () => confirm.close()
   $('refreshSecurity').onclick = refresh

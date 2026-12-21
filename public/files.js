@@ -206,6 +206,9 @@ export function bindFiles(expired) {
     version++
     form.reset()
     form.hidden = browser.hidden = true
+    root = 0
+    parts = []
+    $('fileRoots').replaceChildren()
     entries = []
     visible = []
     selected.clear()

@@ -87,8 +87,12 @@ test('local password protects the ingress, cookies and controls stay isolated', 
           headers: { origin: base.origin, cookie, host },
         },
         (res) => {
-          res.resume()
-          resolve(res)
+          const parts = []
+          res.on('data', (chunk) => parts.push(chunk))
+          res.on('end', () => {
+            res.body = Buffer.concat(parts).toString()
+            resolve(res)
+          })
         }
       )
       req.on('error', reject)
@@ -107,6 +111,10 @@ test('local password protects the ingress, cookies and controls stay isolated', 
   assert.match(raw, /^__Host-minidesk=.*Secure/)
   const session = raw.split(';')[0]
   assert.equal((await edge('check', session)).statusCode, 200)
+  const summary = JSON.parse((await edge('remote-summary', session)).body)
+  assert.equal(summary.readOnly, true)
+  assert.deepEqual(summary.config, { mode: 'proxy', origin: base.origin })
+  assert.equal(summary.localPort, String(port))
   for (const route of ['remote-status', 'remote-change', 'remote-test'])
     assert.equal((await edge(route, session)).statusCode, 403)
   assert.equal((await local('remote-change', { ...change, operation: 'stop' })).status, 422)

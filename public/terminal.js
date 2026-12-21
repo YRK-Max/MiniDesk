@@ -1,3 +1,4 @@
+import { bindHistory } from './history.js'
 import { $, post, socket, send } from './shared.js'
 let t,
   fit,
@@ -11,23 +12,29 @@ function note(text) {
   notice = setTimeout(() => ($('note').textContent = ''), 4500)
 }
 const dimensions = () => send(conn, { type: 'resize', cols: t.cols, rows: t.rows })
-let device
+let device, historyBar
 function connect() {
   if (stopped) return
   const status = $('status')
   status.textContent = '正在连接…'
   status.className = ''
   conn = socket('term')
+  conn.binaryType = 'arraybuffer'
   conn.onopen = () => {
     t.reset()
     fit.fit()
     dimensions()
+    historyBar?.refresh()
     status.className = 'good'
     status.textContent = device
     t.focus()
   }
-  conn.onmessage = (e) => t.write(e.data)
+  conn.onmessage = (e) => {
+    if (typeof e.data === 'string') t.write(e.data)
+    else historyBar?.update(JSON.parse(new TextDecoder().decode(e.data)))
+  }
   conn.onclose = async (e) => {
+    historyBar?.reset()
     if (stopped) return
     status.className = ''
     if (e.code === 4001 || e.code === 4004) {
@@ -113,6 +120,8 @@ export function start(workspace) {
     true
   )
   t.open(host)
+  if (workspace.terminalName === 'tmux')
+    historyBar = bindHistory(t, host, (data) => send(conn, { type: 'scroll', ...data }))
   bindPaneLines(host)
   fit.fit()
   // xterm caches fallback glyph widths, even after a new CJK or icon
@@ -197,6 +206,7 @@ export function focus() {
 export function stop() {
   stopped = true
   clearTimeout(retry)
+  historyBar?.reset()
   conn?.close()
 }
 
