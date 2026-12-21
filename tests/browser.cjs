@@ -5,7 +5,7 @@ const fs = require('node:fs'),
   crypto = require('node:crypto')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'md-browser-'))
 const http = require('node:http')
-const { createService } = require('../src/service')
+const { createService } = require('../src/service.cts')
 const { createBrowser } = require('../src/browser/index.cts')
 const secret = 'Aa1!' + crypto.randomBytes(18).toString('hex')
 const { fixture, launchClient } = require('./helper.cjs')
@@ -26,7 +26,7 @@ async function launch() {
   const services = [
     { name: 'Fixture', host: '127.0.0.1', port: fixtures.address().port, quick: true },
   ]
-  const { tools, defaults } = require('../src/config')
+  const { tools, defaults } = require('../src/config.cts')
   const bin = tools({ ...defaults, browser: { enabled: true } })
   app = createService({
     origin,

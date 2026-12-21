@@ -1,24 +1,28 @@
-const { randomUUID } = require('node:crypto')
-const { setTimeout: wait } = require('node:timers/promises')
-const { profiles, same, conflicts } = require('./profiles')
-const { openTunnel } = require('./tunnel')
-const clients = require('./clients')
-const message = (e) =>
-  e.code === 'EADDRINUSE'
-    ? '本机转发入口端口已占用。'
-    : e.code || e instanceof SyntaxError
-      ? '请检查主机配置、文件和权限。'
-      : e.message
+import type { Profile } from './profiles.cts'
+import type { Edge, Check } from './edge.cts'
+import type { Server } from 'node:http'
+import type { Tunnel, Command } from './tunnel.cts'
+type Job = { id: string; phase: string }
+const { randomUUID }: typeof import('node:crypto') = require('node:crypto')
+const { setTimeout: wait }: typeof import('node:timers/promises') = require('node:timers/promises')
+const { profiles, same, conflicts }: import('./profiles.cts').API = require('./profiles.cts')
+const { openTunnel }: import('./tunnel.cts').API = require('./tunnel.cts')
+const clients: import('./clients.cts').API = require('./clients.cts')
+function message(e: unknown) {
+  if (!(e instanceof Error)) return '远程连接失败。'
+  if ('code' in e && e.code === 'EADDRINUSE') return '本机转发入口端口已占用。'
+  return 'code' in e || e instanceof SyntaxError ? '请检查主机配置、文件和权限。' : e.message
+}
 
-function createRemote(dir, port, { trial = false } = {}) {
+function createRemote(dir: string, port: number, { trial = false } = {}) {
   const store = profiles(dir, port),
-    results = new Map()
-  let server,
-    revoke,
-    active,
-    candidate,
-    task,
-    job,
+    results = new Map<string, Check>()
+  let server: Server | undefined,
+    revoke: ((entry: Edge) => void) | undefined,
+    active: Tunnel | null = null,
+    candidate: Tunnel | null = null,
+    task: Promise<void> | undefined,
+    job: Job | null = null,
     revision = randomUUID()
   let busy = false,
     installing = '',
@@ -57,11 +61,12 @@ function createRemote(dir, port, { trial = false } = {}) {
       invalid,
       installing,
       available: Object.fromEntries(
-        ['ssh', 'cloudflare', 'frp'].map((k) => [k, !!clients.locate(dir, k)])
+        (['ssh', 'cloudflare', 'frp'] as const).map((k) => [k, !!clients.locate(dir, k)])
       ),
     }
   }
-  async function launch(item, cmd, probe = false) {
+  async function launch(item: Profile, cmd: Command, probe = false) {
+    if (!server || !revoke) throw Error('远程入口尚未初始化。')
     const state = await openTunnel(item, cmd, server, revoke, probe)
     if (stopping()) {
       await state.close()
@@ -69,8 +74,8 @@ function createRemote(dir, port, { trial = false } = {}) {
     }
     return state
   }
-  const delay = (ms) => wait(ms, undefined, { signal: shutdown.signal })
-  async function verify(state, attempts) {
+  const delay = (ms: number) => wait(ms, undefined, { signal: shutdown.signal })
+  async function verify(state: Tunnel, attempts: number) {
     for (let i = 0; i < attempts; i++) {
       if (state.error || stopping()) break
       if (i || state.item.config.mode !== 'proxy') await delay(i ? 1300 : 750)
@@ -88,13 +93,19 @@ function createRemote(dir, port, { trial = false } = {}) {
   }
   // Independent endpoints stay live through preflight. For exclusive ports, the original
   // snapshot stays on disk and is relaunched in finally, even if a probe throws.
-  async function transition(item, cmd, switching, pause) {
+  async function transition(
+    item: Profile,
+    cmd: Command,
+    switching: boolean,
+    pause: boolean,
+    job: Job
+  ) {
     const previous = active,
       original = store.active
     let paused = false,
       committed = false
     try {
-      if (pause) {
+      if (pause && previous && original) {
         store.command(original)
         job.phase = '正在暂停原入口'
         paused = true
@@ -113,7 +124,7 @@ function createRemote(dir, port, { trial = false } = {}) {
       await delay(1500)
       await verify(candidate, 1)
       if (stopping() || candidate.error) throw Error('新连接已中断。')
-      if (previous && !paused) {
+      if (previous && !paused && original) {
         store.command(original)
         paused = true
         active = null
@@ -143,7 +154,7 @@ function createRemote(dir, port, { trial = false } = {}) {
       if (active === candidate) active = null
       await candidate?.close()
       candidate = null
-      if (paused && !committed && !stopping()) {
+      if (original && paused && !committed && !stopping()) {
         job.phase = '正在恢复原入口'
         try {
           active = await launch(original, store.command(original))
@@ -154,7 +165,7 @@ function createRemote(dir, port, { trial = false } = {}) {
       }
     }
   }
-  async function change(data) {
+  async function change(data: Record<string, unknown>) {
     if (trial) return '试用模式仅可预览远程设置。'
     if (invalid) return '请先在主机修复远程配置文件。'
     if (data.revision !== revision || busy || job || installing || stopping())
@@ -188,7 +199,7 @@ function createRemote(dir, port, { trial = false } = {}) {
       } else if (op === 'delete' || op === 'discard') {
         if (op === 'delete') store.remove(data.id)
         else store.discard(data.id)
-        results.delete(data.id)
+        if (typeof data.id === 'string') results.delete(data.id)
         notice = op === 'delete' ? '已删除配置。' : '已撤销待应用修改。'
       } else if (op === 'probe' || op === 'switch') {
         const item = store.find(data.id)
@@ -198,7 +209,7 @@ function createRemote(dir, port, { trial = false } = {}) {
         const cmd = store.command(item)
         results.delete(item.id)
         job = { id: item.id, phase: '正在准备连接' }
-        task = transition(item, cmd, op === 'switch', pause)
+        task = transition(item, cmd, op === 'switch', pause, job)
           .catch((e) => {
             fault = message(e)
           })
@@ -207,7 +218,7 @@ function createRemote(dir, port, { trial = false } = {}) {
             revision = randomUUID()
           })
       } else if (op === 'install') {
-        if (!['cloudflare', 'frp'].includes(data.mode)) return '请选择需要安装的客户端。'
+        if (data.mode !== 'cloudflare' && data.mode !== 'frp') return '请选择需要安装的客户端。'
         installing = data.mode
         clients
           .install(dir, data.mode)
@@ -231,7 +242,7 @@ function createRemote(dir, port, { trial = false } = {}) {
     test() {
       if (!job && active) void active.probe()
     },
-    async bind(app, onRevoke) {
+    async bind(app: Server, onRevoke: (entry: Edge) => void) {
       if (trial) return
       server = app
       revoke = onRevoke
@@ -257,4 +268,6 @@ function createRemote(dir, port, { trial = false } = {}) {
     },
   }
 }
-module.exports = { createRemote }
+const api = { createRemote }
+export type API = typeof api
+module.exports = api

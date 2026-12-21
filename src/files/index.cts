@@ -1,22 +1,27 @@
-const { randomBytes } = require('node:crypto')
-const { body, respond } = require('../http.cts')
-const { inspect, reject } = require('./access')
-const { list, prepare } = require('./listing')
-const { download } = require('./download')
-const { bucket } = require('../security/limits.cts')
+import type { DownloadJob } from './listing.cts'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Session, API as AuthAPI } from '../auth.cts'
+import type { Root } from './access.cts'
+type Auth = Pick<ReturnType<AuthAPI['createAuth']>, 'get' | 'valid' | 'audit'>
+const { randomBytes }: typeof import('node:crypto') = require('node:crypto')
+const { body, respond }: import('../http.cts').API = require('../http.cts')
+const { inspect, reject, fileError }: import('./access.cts').API = require('./access.cts')
+const { list, prepare }: import('./listing.cts').API = require('./listing.cts')
+const { download }: import('./download.cts').API = require('./download.cts')
+const { bucket }: import('../security/limits.cts').API = require('../security/limits.cts')
 
-function createFiles(auth, roots) {
-  const active = new Map()
+function createFiles(auth: Auth, roots: Root[]) {
+  const active = new Map<ServerResponse, Session>()
   let stopping = false
-  function revoke(session) {
+  function revoke(session: Session) {
     for (const [res, s] of active) if (s === session) res.destroy()
   }
-  async function handle(req, res) {
+  async function handle(req: IncomingMessage, res: ServerResponse) {
     if (stopping) return respond(res, 503)
     const session = auth.get(req)
     if (!session) return respond(res, 401)
     if (!session.filesEnabled) return respond(res, 403)
-    const state = (session.files ??= { jobs: new Map(), limit: bucket(3, 12) })
+    const state = (session.files ??= { jobs: new Map<string, DownloadJob>(), limit: bucket(3, 12) })
     if (!state.limit()) return respond(res, 429)
     for (const [key, job] of state.jobs) if (job.until < Date.now()) state.jobs.delete(key)
     if ([...active.values()].filter((s) => s === session).length >= 3) return respond(res, 429)
@@ -26,9 +31,9 @@ function createFiles(auth, roots) {
       ok = false
     try {
       if (req.method === 'GET') {
-        const id = req.url.slice('/desk/download/'.length)
+        const id = (req.url ?? '').slice('/desk/download/'.length)
         const job = state.jobs.get(id)
-        if (!job) reject(404)
+        if (!job) return reject(404)
         transfer = true
         if (job.zip) state.jobs.delete(id)
         bytes = await download(req, res, job)
@@ -42,25 +47,34 @@ function createFiles(auth, roots) {
           roots.map((r) => r.name)
         )
       const data = await body(req, 65536)
-      if (!data || !Number.isInteger(data.root) || !roots[data.root]) reject(400)
+      if (
+        !data ||
+        typeof data.root !== 'number' ||
+        !Number.isInteger(data.root) ||
+        !roots[data.root]
+      )
+        return reject(400)
       const parent = await inspect(roots[data.root].path, data.parts)
       if (req.url === '/desk/files/list')
         return respond(res, 200, await list(parent, () => res.destroyed))
-      if (req.url !== '/desk/files/prepare') reject(404)
+      if (req.url !== '/desk/files/prepare') return reject(404)
       const job = await prepare(parent, data.names, () => res.destroyed)
       if (!auth.valid(session) || res.destroyed) return
-      while (state.jobs.size >= 8) state.jobs.delete(state.jobs.keys().next().value)
+      while (state.jobs.size >= 8) {
+        const first = state.jobs.keys().next()
+        if (first.done) break
+        state.jobs.delete(first.value)
+      }
       const id = randomBytes(24).toString('hex')
       state.jobs.set(id, { ...job, until: Date.now() + 15 * 60000 })
       respond(res, 200, { url: 'download/' + id, name: job.name })
     } catch (e) {
       if (res.destroyed) return
       if (res.headersSent) return res.destroy()
+      const { status, code } = fileError(e)
       respond(
         res,
-        e.status ||
-          { ENOENT: 404, EACCES: 403, EPERM: 403, ELOOP: 403, ENOTDIR: 404 }[e.code] ||
-          500
+        status || { ENOENT: 404, EACCES: 403, EPERM: 403, ELOOP: 403, ENOTDIR: 404 }[code] || 500
       )
     } finally {
       active.delete(res)
@@ -77,4 +91,6 @@ function createFiles(auth, roots) {
     },
   }
 }
-module.exports = { createFiles }
+const api = { createFiles }
+export type API = typeof api
+module.exports = api

@@ -176,4 +176,6 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
   }
 }
 export type FrameStream = ReturnType<typeof stream>
-module.exports = { stream }
+const api = { stream }
+export type API = typeof api
+module.exports = api

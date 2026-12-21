@@ -1,9 +1,12 @@
-const { ZipFile } = require('yazl')
-const { openChecked } = require('./access')
-function archive(items) {
+import type { Member } from './listing.cts'
+const { Readable }: typeof import('node:stream') = require('node:stream')
+const { ZipFile }: typeof import('yazl') = require('yazl')
+const { openChecked }: import('./access.cts').API = require('./access.cts')
+function archive(items: Member[]) {
   const zip = new ZipFile(),
     output = zip.outputStream
-  let current
+  if (!(output instanceof Readable)) throw Error('Invalid archive stream')
+  let current: import('node:stream').Readable | undefined
   zip.on('error', (e) => output.destroy(e))
   output.once('close', () => current?.destroy())
   for (const item of items) {
@@ -24,11 +27,13 @@ function archive(items) {
             current.once('error', (e) => output.destroy(e))
             cb(null, current)
           })
-          .catch(cb)
+          .catch((e) => output.destroy(e))
       }
     )
   }
   zip.end()
   return output
 }
-module.exports = { archive }
+const api = { archive }
+export type API = typeof api
+module.exports = api

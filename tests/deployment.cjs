@@ -9,8 +9,8 @@ const os = require('node:os')
 const net = require('node:net')
 const { setTimeout: delay } = require('node:timers/promises')
 const { WebSocket } = require('ws')
-const { paths, findTool } = require('../src/config')
-const { windows } = require('../src/platform')
+const { paths, findTool } = require('../src/config.cts')
+const { windows } = require('../src/platform.cts')
 const background = process.argv.includes('--agent')
 
 async function ready(origin, wanted) {

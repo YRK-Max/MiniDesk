@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const { DatabaseSync } = require('node:sqlite')
-const { paths, load, tools, findTool, defaults } = require('../src/config')
+const { paths, load, tools, findTool, defaults } = require('../src/config.cts')
 const { readAccount } = require('../src/security/password.cts')
 const { run, checkPort } = require('./common')
 run(async () => {

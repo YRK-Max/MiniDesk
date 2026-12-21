@@ -1,10 +1,10 @@
-const path = require('node:path')
-const fs = require('node:fs')
-const os = require('node:os')
-const { randomUUID } = require('node:crypto')
-const { z } = require('zod')
-const { windows } = require('../platform')
-const { locate } = require('./clients')
+const path: typeof import('node:path') = require('node:path')
+const fs: typeof import('node:fs') = require('node:fs')
+const os: typeof import('node:os') = require('node:os')
+const { randomUUID }: typeof import('node:crypto') = require('node:crypto')
+const { z }: typeof import('zod') = require('zod')
+const { windows }: import('../platform.cts').API = require('../platform.cts')
+const { locate }: import('./clients.cts').API = require('./clients.cts')
 const host = z
   .string()
   .max(253)
@@ -38,15 +38,16 @@ const schema = z.discriminatedUnion('mode', [
     knownHosts: sshFile.optional(),
   }),
 ])
-function parse(value, local) {
+export type RemoteConfig = import('zod').infer<typeof schema>
+function parse(value: unknown, local: number) {
   const parsed = schema.safeParse(value)
   if (!parsed.success) throw Error('请检查 HTTPS 域名、端口、主机名和账号格式，域名不含路径。')
   const c = parsed.data
   if (c.ingress === local) throw Error('转发入口不能占用本机登录端口。')
-  if (c.relayPort && c.relayPort === c.port) throw Error('中转端口与连接端口不能重复。')
+  if ('relayPort' in c && c.relayPort === c.port) throw Error('中转端口与连接端口不能重复。')
   return c
 }
-function writePrivate(file, text) {
+function writePrivate(file: string, text: string | Buffer) {
   const tmp = file + '.' + randomUUID()
   try {
     fs.writeFileSync(tmp, text, { mode: 0o600, flag: 'wx' })
@@ -55,13 +56,13 @@ function writePrivate(file, text) {
     fs.rmSync(tmp, { force: true })
   }
 }
-function privateFile(file) {
+function privateFile(file: string) {
   const stat = fs.lstatSync(file)
-  if (!stat.isFile() || (!windows && (stat.uid !== process.getuid() || stat.mode & 0o077)))
+  if (!stat.isFile() || (!windows && (stat.uid !== process.getuid?.() || stat.mode & 0o077)))
     throw Error('请检查文件所有权和权限。')
   return file
 }
-function credentials(dir, c, token) {
+function credentials(dir: string, c: RemoteConfig, token: unknown) {
   if (c.mode === 'cloudflare') {
     if (typeof token !== 'string' || !/^[A-Za-z0-9_+/=-]{32,8192}$/.test(token))
       throw Error('请填写 Cloudflare Tunnel Token。')
@@ -92,7 +93,7 @@ remotePort = ${c.relayPort}
     writePrivate(path.join(dir, 'minidesk-frpc.toml'), data)
   }
 }
-function command(dir, c, secretDir = dir) {
+function command(dir: string, c: RemoteConfig, secretDir = dir): [string, string[]] | null {
   if (c.mode === 'proxy') return null
   const exe = locate(dir, c.mode)
   if (!exe) throw Error('未找到隧道客户端，请先安装。')
@@ -100,7 +101,7 @@ function command(dir, c, secretDir = dir) {
     const hostOptions = []
     if (c.knownHosts) {
       const file = fs.lstatSync(path.join(os.homedir(), '.ssh', c.knownHosts))
-      if (!file.isFile() || (!windows && (file.uid !== process.getuid() || file.mode & 0o022)))
+      if (!file.isFile() || (!windows && (file.uid !== process.getuid?.() || file.mode & 0o022)))
         throw Error('请检查 SSH 主机指纹文件及权限。')
       hostOptions.push('-o', 'UserKnownHostsFile=~/.ssh/' + c.knownHosts)
     }
@@ -154,4 +155,6 @@ function command(dir, c, secretDir = dir) {
     ]
   return [exe, ['-c', privateFile(path.join(secretDir, 'minidesk-frpc.toml'))]]
 }
-module.exports = { parse, credentials, command, writePrivate, privateFile }
+const api = { parse, credentials, command, writePrivate, privateFile }
+export type API = typeof api
+module.exports = api

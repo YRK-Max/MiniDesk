@@ -5,9 +5,9 @@ const { randomBytes } = require('node:crypto')
 const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path')
-const { paths, defaults, validate, load, root } = require('../src/config')
+const { paths, defaults, validate, load, root } = require('../src/config.cts')
 const { openStore } = require('../src/security/store.cts')
-const { createService } = require('../src/service')
+const { createService } = require('../src/service.cts')
 const { once } = require('node:events')
 const { plist } = require('../scripts/agent')
 test('strict configuration and safe defaults', () => {
@@ -66,7 +66,7 @@ test('clean setup, permissions, disabled modules and live local password reset',
       assert.equal(fs.readFileSync(file).includes(first), false)
     }
     if (process.platform === 'win32') {
-      const { powershell } = require('../src/platform')
+      const { powershell } = require('../src/platform.cts')
       assert.equal(
         powershell(
           `

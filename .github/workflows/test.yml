@@ -25,6 +25,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:deploy
+      - if: runner.os != 'Windows'
+        run: npm run test:relay
       - if: runner.os == 'Windows'
         run: npm run status
         env:

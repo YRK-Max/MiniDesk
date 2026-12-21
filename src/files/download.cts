@@ -1,17 +1,19 @@
-const { pipeline } = require('node:stream/promises')
-const { archive } = require('./archive')
-const { openChecked, reject } = require('./access')
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Job } from './listing.cts'
+const { pipeline }: typeof import('node:stream/promises') = require('node:stream/promises')
+const { archive }: import('./archive.cts').API = require('./archive.cts')
+const { openChecked, reject }: import('./access.cts').API = require('./access.cts')
 
-function range(header, size) {
+function range(header: string | undefined, size: number) {
   if (!header) return { start: 0, end: size - 1 }
   const match = /^bytes=(\d*)-(\d*)$/.exec(header)
-  if (!match || (!match[1] && !match[2])) reject(416)
+  if (!match || (!match[1] && !match[2])) return reject(416)
   const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]))
   const end = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1
-  if (start > end || start >= size) reject(416)
+  if (start > end || start >= size) return reject(416)
   return { start, end }
 }
-async function download(req, res, job) {
+async function download(req: IncomingMessage, res: ServerResponse, job: Job) {
   const { items, zip, name } = job
   let stream,
     bytes = 0
@@ -25,7 +27,7 @@ async function download(req, res, job) {
       req.headers.range && (!req.headers['if-range'] || req.headers['if-range'] === etag)
     let span
     try {
-      span = range(partial && req.headers.range, size)
+      span = range(partial ? req.headers.range : undefined, size)
     } catch (e) {
       res.setHeader('Content-Range', 'bytes */' + size)
       throw e
@@ -33,7 +35,7 @@ async function download(req, res, job) {
     const handle = await openChecked(item)
     if (res.destroyed) {
       await handle.close()
-      return
+      return 0
     }
     res.setHeader('Accept-Ranges', 'bytes')
     res.setHeader('ETag', etag)
@@ -51,10 +53,12 @@ async function download(req, res, job) {
       encodeURIComponent(name).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16))
   )
   res.setHeader('X-Accel-Buffering', 'no')
-  stream.on('data', (chunk) => {
+  stream.on('data', (chunk: Buffer) => {
     bytes += chunk.length
   })
   await pipeline(stream, res)
   return bytes
 }
-module.exports = { download, range }
+const api = { download, range }
+export type API = typeof api
+module.exports = api

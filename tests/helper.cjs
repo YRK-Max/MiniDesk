@@ -6,7 +6,7 @@ async function fixture(password, file) {
   return { store }
 }
 async function launchClient() {
-  const executablePath = require('../src/config').findTool('chrome')
+  const executablePath = require('../src/config.cts').findTool('chrome')
   if (!executablePath) throw Error('Tests require Chrome or Chromium')
   return require('playwright-core').chromium.launch({ executablePath })
 }

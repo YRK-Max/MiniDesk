@@ -3,13 +3,13 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { randomBytes } = require('node:crypto')
 const { z } = require('zod')
-const { paths, root, defaults, validate, tools, findTool } = require('../src/config')
+const { paths, root, defaults, validate, tools, findTool } = require('../src/config.cts')
 const { body, respond } = require('../src/http.cts')
-const { checkFolders } = require('../src/preferences')
-const { serve } = require('../src/assets')
-const { install } = require('../src/install')
+const { checkFolders } = require('../src/preferences.cts')
+const { serve } = require('../src/assets.cts')
+const { install } = require('../src/install.cts')
 const { checkPort, run } = require('./common')
-const { terminalName, windows } = require('../src/platform')
+const { terminalName, windows } = require('../src/platform.cts')
 const { validPassword, passwordHint } = require('../src/security/password.cts')
 const payload = z.strictObject({
   username: z.string().regex(/^[a-zA-Z0-9_.-]{1,48}$/),
@@ -59,7 +59,7 @@ async function wizard(target = paths(), options = {}) {
         return res.end(fs.readFileSync(path.join(root, 'public', 'setup.html')))
       }
       if (
-        /^\/desk\/(setup\.js|password-policy\.mjs|setup\.css|styles\.css|fonts\/geist-)/.test(
+        /^\/desk\/(setup\.js|password-policy\.mjs|setup\.css|styles\.css|favicon\/|fonts\/geist-)/.test(
           req.url
         ) &&
         serve(req.url, res)
@@ -99,7 +99,8 @@ async function wizard(target = paths(), options = {}) {
       c.terminal.enabled = d.terminal
       c.browser.enabled = d.browser
       if (d.folder) {
-        if (!require('../src/platform').localPath(d.folder)) throw Error('请输入下载目录的绝对路径')
+        if (!require('../src/platform.cts').localPath(d.folder))
+          throw Error('请输入下载目录的绝对路径')
         const folder = fs.realpathSync(d.folder)
         c.files = {
           enabled: true,
@@ -113,7 +114,7 @@ async function wizard(target = paths(), options = {}) {
       await install(target, c, d.username, d.password)
       done = true
       try {
-        await require('../src/main').main(target, { trial })
+        await require('../src/main.cts').main(target, { trial })
         respond(res, 201, { url: checked.origin + '/desk/' })
       } catch (e) {
         process.exitCode = 1

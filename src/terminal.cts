@@ -12,7 +12,7 @@ export type TerminalSocket = Channel & {
   on(event: 'close', fn: () => void): void
 }
 const { redact }: import('./security/redact.cts').API = require('./security/redact.cts')
-const { windows }: { windows: boolean } = require('./platform')
+const { windows }: import('./platform.cts').API = require('./platform.cts')
 const os: typeof import('node:os') = require('node:os')
 const pty: typeof import('node-pty') = require('node-pty')
 const clamp = (v: unknown, a: number, b: number) =>
@@ -64,7 +64,6 @@ function terminal(c: TerminalSocket, backend: Backend) {
       } else if (m.type === 'sessions')
         void sessions?.({ type: m.type, op: m.op, id: m.id, name: m.name })
       else if (m.type === 'scroll') scroll?.({ type: m.type, pane: m.pane, fraction: m.fraction })
-      else if (m.type === 'find') scroll?.({ type: m.type, query: m.query, id: m.id })
       else if (m.type === 'input' && typeof m.text === 'string') p?.write(m.text)
     } catch {
       c.close(1011)

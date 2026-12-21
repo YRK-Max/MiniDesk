@@ -1,9 +1,14 @@
-const path = require('node:path')
-const os = require('node:os')
-const { execFile, execFileSync } = require('node:child_process')
+const path: typeof import('node:path') = require('node:path')
+const os: typeof import('node:os') = require('node:os')
+const {
+  execFile,
+  execFileSync,
+}: typeof import('node:child_process') = require('node:child_process')
+const { promisify }: typeof import('node:util') = require('node:util')
+const runFile = promisify(execFile)
 const windows = process.platform === 'win32'
 const terminalName = windows ? 'PowerShell' : 'tmux'
-function localPath(s, platform = process.platform) {
+function localPath(s: string, platform = process.platform) {
   if (/[\0\r\n]/.test(s)) return false
   return platform === 'win32'
     ? /^[a-z]:[\\/]/i.test(s) &&
@@ -11,15 +16,15 @@ function localPath(s, platform = process.platform) {
         !s.split(/[\\/]/).some((part) => /[. ]$/.test(part))
     : s.startsWith('/')
 }
-function isDiskRoot(folder) {
+function isDiskRoot(folder: string) {
   const resolved = path.resolve(folder)
   return resolved === path.parse(resolved).root
 }
-function inside(base, file, api = path) {
+function inside(base: string, file: string, api = path) {
   const rel = api.relative(base, file)
   return rel === '' || (rel !== '..' && !rel.startsWith('..' + api.sep) && !api.isAbsolute(rel))
 }
-function candidates(name, platform = process.platform, env = process.env) {
+function candidates(name: string, platform = process.platform, env = process.env) {
   if (platform === 'win32') {
     const join = path.win32.join
     if (name === 'powershell')
@@ -35,7 +40,7 @@ function candidates(name, platform = process.platform, env = process.env) {
       ]
     if (name !== 'chrome') return []
     return [env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA]
-      .filter(Boolean)
+      .filter((base): base is string => !!base)
       .flatMap((base) =>
         ['Google/Chrome', 'Chromium'].map((app) => join(base, app, 'Application', 'chrome.exe'))
       )
@@ -59,28 +64,29 @@ function candidates(name, platform = process.platform, env = process.env) {
   ).flatMap((bin) => dirs.map((dir) => path.posix.join(dir, bin)))
 }
 // Fixed scripts only. Pass paths and account-specific values as environment data.
-function powershell(script, variables = {}, asyncRun = false) {
+function powershell(script: string, variables: NodeJS.ProcessEnv, asyncRun: true): Promise<string>
+function powershell(script: string, variables?: NodeJS.ProcessEnv, asyncRun?: false): string
+function powershell(script: string, variables: NodeJS.ProcessEnv = {}, asyncRun = false) {
   const exe = candidates('powershell', 'win32').at(-1)
-  const run = asyncRun ? require('node:util').promisify(execFile) : execFileSync
-  const result = run(
-    exe,
-    [
-      '-NoLogo',
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      "$ErrorActionPreference='Stop'; " + script,
-    ],
-    {
-      env: { ...process.env, ...variables },
-      encoding: 'utf8',
-      windowsHide: true,
-      timeout: 20000,
-    }
-  )
-  return asyncRun ? result.then((r) => r.stdout.trim()) : result.trim()
+  if (!exe) throw Error('PowerShell unavailable')
+  const args = [
+    '-NoLogo',
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    "$ErrorActionPreference='Stop'; " + script,
+  ]
+  const options = {
+    env: { ...process.env, ...variables },
+    encoding: 'utf8' as const,
+    windowsHide: true,
+    timeout: 20000,
+  }
+  return asyncRun
+    ? runFile(exe, args, options).then((r) => r.stdout.trim())
+    : execFileSync(exe, args, options).trim()
 }
-function privateDirectory(dir, created) {
+function privateDirectory(dir: string, created: boolean) {
   powershell(
     `
     $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
@@ -102,7 +108,7 @@ function privateDirectory(dir, created) {
     { MD_PATH: dir, MD_NEW: created ? '1' : '0' }
   )
 }
-module.exports = {
+const api = {
   windows,
   terminalName,
   localPath,
@@ -112,3 +118,5 @@ module.exports = {
   powershell,
   privateDirectory,
 }
+export type API = typeof api
+module.exports = api

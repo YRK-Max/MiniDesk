@@ -1,5 +1,5 @@
 const { parseArgs } = require('node:util')
-const { paths, load } = require('../src/config')
+const { paths, load } = require('../src/config.cts')
 const { credentials } = require('../src/security/password.cts')
 const { openStore } = require('../src/security/store.cts')
 const { run, newPassword } = require('./common')

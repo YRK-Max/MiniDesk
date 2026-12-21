@@ -4,7 +4,7 @@ const { fixture } = require('./helper.cjs')
 const { createAuth } = require('../src/auth.cts')
 const { rect } = require('../src/browser/encoder.cts')
 const { size } = require('../src/browser/index.cts')
-const { serve } = require('../src/assets')
+const { serve } = require('../src/assets.cts')
 test('production cookie and session lifecycle', async () => {
   const auth = createAuth({ secure: true, ...(await fixture('example-password-testA1!')) })
   const req = {
@@ -45,7 +45,7 @@ test('private files cannot be served', () => {
     'data/security.sqlite',
     'app.log',
     'server.js',
-    'src/config.js',
+    'src/config.cts',
     'src/terminal.cts',
     'src/security/password.cts',
     '../key.sha256',

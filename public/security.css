@@ -579,58 +579,6 @@ dialog button:disabled,
   color: #a4b9b7;
   font-size: 12px;
 }
-#findTerminal {
-  border: 0;
-  background: none;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-}
-#findTerminal:hover {
-  color: #98efc6;
-}
-#findPanel {
-  width: min(590px, 95vw);
-  max-height: 80vh;
-  padding: 18px;
-}
-#findForm {
-  display: flex;
-  gap: 8px;
-  margin: 12px 0;
-}
-#findForm input {
-  flex: 1;
-  min-width: 0;
-}
-#findResults {
-  display: grid;
-  gap: 4px;
-  max-height: 51vh;
-  overflow: auto;
-}
-#findResults button {
-  text-align: left;
-  font:
-    13px/1.5 'JetBrainsMono NF',
-    monospace;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  padding: 7px 10px;
-}
-#findCount {
-  color: #a3b9b6;
-  font-size: 13px;
-}
-#findForm {
-  width: 100%;
-  padding: 0;
-  background: none;
-  border: 0;
-}
-#findForm input {
-  margin: 0;
-}
 #sessionPanel {
   width: min(530px, 95vw);
   padding: 18px;

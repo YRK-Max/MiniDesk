@@ -5,8 +5,8 @@ const { execFileSync } = require('node:child_process')
 const { fixture, launchClient } = require('./helper.cjs')
 const sharp = require('sharp')
 const pty = require('node-pty')
-const tmux = { executable: require('../src/config').findTool('tmux') }
-const { createService } = require('../src/service')
+const tmux = { executable: require('../src/config.cts').findTool('tmux') }
+const { createService } = require('../src/service.cts')
 test(
   'tmux split stays straight across punctuation, icons, emoji and display scales',
   { skip: process.platform === 'win32' },

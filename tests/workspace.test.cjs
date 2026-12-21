@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { once } = require('node:events')
 const { fixture, launchClient } = require('./helper.cjs')
-const { createService } = require('../src/service')
+const { createService } = require('../src/service.cts')
 
 test('Shift input and terminal geometry on desktop and narrow displays', async (t) => {
   const origin = 'http://127.0.0.1:29584',

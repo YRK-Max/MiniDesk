@@ -2,12 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Mode, ConnectionReport } from './connection.cts'
 import type { Metrics } from './metrics.cts'
 const { isIP }: typeof import('node:net') = require('node:net')
-type Edge = {
-  origin: string
-  mode: Exclude<Mode, 'local'>
-  active: boolean
-  source: ReturnType<import('./security/source.cts').API['createSource']>
-}
+import type { Edge } from './remote/edge.cts'
 type Request = IncomingMessage & { edge?: Edge }
 type Client = { device: string; source: string; edge?: Edge }
 export type Session = Client & {
@@ -18,17 +13,14 @@ export type Session = Client & {
   expires: number
   connect: ReturnType<typeof bucket>
   filesEnabled?: boolean
-  files?: { jobs: Map<string, { until: number }>; limit: ReturnType<typeof bucket> }
+  files?: {
+    jobs: Map<string, import('./files/listing.cts').DownloadJob>
+    limit: ReturnType<typeof bucket>
+  }
 }
-type Settings = {
-  deviceName: string
-  terminal: { enabled: boolean; fontSize: number }
-  browser: { enabled: boolean }
-  files: { enabled: boolean }
-  security: { idleMinutes: number; sessionHours: number; maxSessions: number }
-}
+type Settings = import('./config.cts').Config
 type Payload = Record<string, unknown>
-type AuthOptions = {
+export type AuthOptions = {
   secure: boolean
   localPort: string
   store: ReturnType<import('./security/store.cts').API['openStore']>
@@ -53,7 +45,7 @@ type AuthOptions = {
   }
   readMetrics?: (long: boolean) => ReturnType<Metrics['snapshot']>
   connection?: (session: Session) => ConnectionReport
-  remote?: {
+  remote?: null | {
     change(data: Payload): Promise<string | void>
     test(): void
     status(): { config?: { mode: Mode }; phase: string; check: unknown; checking: boolean }

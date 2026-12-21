@@ -1,8 +1,19 @@
-const { spawn } = require('node:child_process')
-const { edge } = require('./edge')
+import type { Profile } from './profiles.cts'
+import type { Server } from 'node:http'
+import type { Check, Edge } from './edge.cts'
+export type Command = ReturnType<import('./config.cts').API['command']>
+export type Tunnel = Awaited<ReturnType<typeof openTunnel>>
+const { spawn }: typeof import('node:child_process') = require('node:child_process')
+const { edge }: import('./edge.cts').API = require('./edge.cts')
 
 // A candidate exposes only a random readiness challenge until the controller promotes it.
-async function openTunnel(item, cmd, server, revoke, probing = false) {
+async function openTunnel(
+  item: Profile,
+  cmd: Command,
+  server: Server,
+  revoke: (entry: Edge) => void,
+  probing = false
+) {
   const listener = edge(item.config, server, probing)
   try {
     await listener.listen()
@@ -10,14 +21,15 @@ async function openTunnel(item, cmd, server, revoke, probing = false) {
     listener.close()
     throw e
   }
-  let timer,
-    child,
+  let timer: NodeJS.Timeout | undefined,
+    child: import('node:child_process').ChildProcess | null = null,
     exposed = !probing,
     closed = false,
-    closing
+    closing: Promise<void> | undefined
   const state = {
     item,
     phase: 'off',
+    result: null as Check | null,
     retry: 0,
     error: '',
     checking: false,
@@ -26,7 +38,7 @@ async function openTunnel(item, cmd, server, revoke, probing = false) {
     expose,
     promote,
   }
-  function schedule(ms) {
+  function schedule(ms: number) {
     clearTimeout(timer)
     if (!closed && !probing) timer = setTimeout(() => probe(), ms)
   }
@@ -114,7 +126,7 @@ async function openTunnel(item, cmd, server, revoke, probing = false) {
     if (exposed) revoke(listener.entry)
     if (child) {
       const proc = child
-      closing = new Promise((resolve) => {
+      closing = new Promise<void>((resolve) => {
         const kill = setTimeout(() => proc.kill('SIGKILL'), 3000)
         proc.once('close', () => {
           clearTimeout(kill)
@@ -133,4 +145,6 @@ async function openTunnel(item, cmd, server, revoke, probing = false) {
   }
   return state
 }
-module.exports = { openTunnel }
+const api = { openTunnel }
+export type API = typeof api
+module.exports = api

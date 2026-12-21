@@ -1,13 +1,51 @@
-const { connection: reportConnection } = require('./connection.cts')
-const { readMessage } = require('./channel.cts')
-const http = require('node:http')
-const { WebSocketServer } = require('ws')
-const { createAuth } = require('./auth.cts')
-const { createSource } = require('./security/source.cts')
-const { bucket } = require('./security/limits.cts')
-const { serve } = require('./assets')
-const { createMetrics } = require('./metrics.cts')
-const { stream } = require('./browser/frames.cts')
+import type { IncomingMessage } from 'node:http'
+import type { Config } from './config.cts'
+import type { Session, AuthOptions } from './auth.cts'
+import type { Edge } from './remote/edge.cts'
+import type { FrameStream } from './browser/frames.cts'
+import type { RawData } from 'ws'
+const { terminalName }: import('./platform.cts').API = require('./platform.cts')
+const { createFiles }: import('./files/index.cts').API = require('./files/index.cts')
+type Browser = ReturnType<import('./browser/index.cts').API['createBrowser']>
+type Options = {
+  origin: string
+  trial?: boolean
+  remote?: ReturnType<import('./remote/index.cts').API['createRemote']> | null
+  miSans?: Buffer | null
+  services?: Config['services']
+  deviceName?: string
+  fontSize?: number
+  terminal: ((client: Client) => void) | null
+  browser?: Browser | null
+  security: Pick<AuthOptions, 'preferences' | 'store' | 'idleMs' | 'ttlMs' | 'maxSessions'>
+  fileRoots?: Config['files']['roots']
+}
+export type Modules = {
+  terminal: Options['terminal']
+  browser: ((shutdown?: Promise<void>) => Browser) | null
+  fileRoots: Config['files']['roots']
+}
+function asBuffer(raw: RawData) {
+  return Buffer.isBuffer(raw) ? raw : Array.isArray(raw) ? Buffer.concat(raw) : Buffer.from(raw)
+}
+function errorName(e: unknown) {
+  return e instanceof Error ? ('code' in e ? e.code : e.name) : 'Error'
+}
+const { connection: reportConnection }: import('./connection.cts').API = require('./connection.cts')
+const { readMessage }: import('./channel.cts').API = require('./channel.cts')
+const http: typeof import('node:http') = require('node:http')
+const { WebSocketServer, WebSocket }: typeof import('ws') = require('ws')
+class Client extends WebSocket {
+  declare session: Session
+  declare route: string
+  declare preview?: FrameStream['preview']
+}
+const { createAuth }: import('./auth.cts').API = require('./auth.cts')
+const { createSource }: import('./security/source.cts').API = require('./security/source.cts')
+const { bucket }: import('./security/limits.cts').API = require('./security/limits.cts')
+const { serve }: import('./assets.cts').API = require('./assets.cts')
+const { createMetrics }: import('./metrics.cts').API = require('./metrics.cts')
+const { stream }: import('./browser/frames.cts').API = require('./browser/frames.cts')
 function createService({
   origin,
   trial = false,
@@ -20,7 +58,7 @@ function createService({
   browser,
   security,
   fileRoots = [],
-}) {
+}: Options) {
   const url = new URL(origin)
   const secure = url.protocol === 'https:'
   if (!secure && url.hostname !== '127.0.0.1') throw Error('HTTP only permitted on loopback')
@@ -37,7 +75,7 @@ function createService({
     secure,
     workspace: {
       miSans: !!miSans,
-      terminalName: require('./platform').terminalName,
+      terminalName: terminalName,
       deviceName,
       fontSize,
       terminal: !!terminal,
@@ -53,13 +91,18 @@ function createService({
         }
     },
   })
-  let files = require('./files').createFiles(auth, fileRoots)
-  const policy = (address) =>
-    "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src blob:; connect-src 'self' " +
+  let files = createFiles(auth, fileRoots)
+  const policy = (address: string) =>
+    "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self' " +
     address.replace(/^http/, 'ws') +
     "; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-  const ws = new WebSocketServer({ noServer: true, maxPayload: 131072 })
-  const server = http.createServer(async (req, res) => {
+  const ws = new WebSocketServer<typeof Client>({
+    WebSocket: Client,
+    noServer: true,
+    maxPayload: 131072,
+  })
+  const server = http.createServer(async (req: IncomingMessage & { edge?: Edge }, res) => {
+    if (!req.url) return res.writeHead(400).end()
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
     if (trial && req.url === '/desk/check') res.setHeader('X-MiniDesk-Trial', '1')
@@ -99,7 +142,7 @@ function createService({
       if (req.url.startsWith('/desk/files/')) return await files.handle(req, res)
       await auth.api(req, res, clientSource.get(req))
     } catch (err) {
-      console.error('Account request failed', err.code || err.name)
+      console.error('Account request failed', errorName(err))
       if (!res.headersSent) res.writeHead(500)
       res.end()
     }
@@ -110,24 +153,26 @@ function createService({
       list: services.map(({ port, name, quick }) => ({ port, name, quick })),
     })
   // Isolate a failed handler to its own socket, including asynchronous startup errors.
-  async function startChannel(socket, start, code) {
+  async function startChannel(socket: Client, start: (client: Client) => unknown, code: number) {
     try {
       await start(socket)
     } catch (error) {
       metrics.failure('channel')
-      console.error('Channel startup failed', error?.code || error?.name)
+      console.error('Channel startup failed', errorName(error))
       socket.close(code)
     }
   }
-  function preview(socket) {
+  function preview(socket: Client) {
     socket.on('message', function startBrowser(raw) {
       if (socket.readyState !== 1) return
       let m
       try {
-        m = readMessage(raw)
+        m = readMessage(asBuffer(raw))
       } catch {
         return socket.close(1008)
       }
+      const current = browser
+      if (!current) return socket.close(4004)
       if (m?.type !== 'chrome') return socket.close(1008)
       socket.off('message', startBrowser)
       const frames = stream(socket, metrics, m.protocol === 2)
@@ -136,7 +181,7 @@ function createService({
       socket.send(serviceList())
       startChannel(
         socket,
-        () => browser.attach(socket, { width: m.width, height: m.height }, frames),
+        () => current.attach(socket, { width: m.width, height: m.height }, frames),
         4010
       )
     })
@@ -145,10 +190,11 @@ function createService({
     ['/desk/term', terminal],
     ['/desk/view', browser ? preview : null],
   ])
-  server.on('upgrade', (req, s, head) => {
+  server.on('upgrade', (req: IncomingMessage & { edge?: Edge }, s, head) => {
+    const route = req.url ?? ''
     const expected = req.edge?.origin || origin
     const session = auth.get(req),
-      handle = handlers.get(req.url)
+      handle = handlers.get(route)
     if (
       !session ||
       !handle ||
@@ -163,19 +209,19 @@ function createService({
         bytes = bucket(6 * 1024 * 1024, 24 * 1024 * 1024)
       c.on('message', (raw) => {
         if (!auth.valid(session)) return c.close(4001)
-        if (!messages() || !bytes(raw.length)) {
+        if (!messages() || !bytes(asBuffer(raw).length)) {
           auth.audit('连接频率受限', session)
           c.close(1008)
         }
       })
-      c.route = req.url
+      c.route = route
       c.session = session
       c.on('error', () => c.terminate())
       startChannel(c, () => handle(c), 1011)
     })
   })
   let shutdown = Promise.resolve()
-  function update(next, modules, editor) {
+  function update(next: Config, modules: Modules, editor: Session) {
     const changed = JSON.stringify(services) !== JSON.stringify(next.services)
     // The browser address resolver holds this array, including during active tab sessions.
     services.splice(0, services.length, ...next.services)
@@ -185,7 +231,7 @@ function createService({
     if (rootsChanged) {
       files.stop()
       fileRoots = modules.fileRoots
-      files = require('./files').createFiles(auth, fileRoots)
+      files = createFiles(auth, fileRoots)
     }
     if (!browser && modules.browser) browser = modules.browser(shutdown)
     for (const client of ws.clients) {
@@ -229,8 +275,10 @@ function createService({
     server,
     stop,
     update,
-    startRemote: () => remote.bind(server, auth.revokeEdge),
+    startRemote: () => remote?.bind(server, auth.revokeEdge),
     checkProxy: () => source.check(origin),
   }
 }
-module.exports = { createService }
+const api = { createService }
+export type API = typeof api
+module.exports = api

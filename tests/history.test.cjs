@@ -4,8 +4,8 @@ const { randomUUID } = require('node:crypto')
 const { execFileSync, spawnSync } = require('node:child_process')
 const { once } = require('node:events')
 const { terminal } = require('../src/terminal.cts')
-const { tools, defaults } = require('../src/config')
-const { createService } = require('../src/service')
+const { tools, defaults } = require('../src/config.cts')
+const { createService } = require('../src/service.cts')
 const { fixture, launchClient } = require('./helper.cjs')
 const net = require('node:net')
 test(
@@ -99,6 +99,7 @@ test(
     const state = () =>
       tmux('display-message', '-p', '#{history_size}:#{scroll_position}:#{pane_mode}').split(':')
     await page.hover('#terminalViewport')
+    assert.equal(await page.locator('#findTerminal,#findPanel').count(), 0)
     await page.mouse.wheel(0, -440)
     await page.waitForFunction(
       () => Number(document.querySelector('#historyRail').getAttribute('aria-valuenow')) < 100
@@ -106,20 +107,6 @@ test(
     await page.keyboard.press('Shift+End')
     await page.waitForFunction(
       () => document.querySelector('#historyRail').getAttribute('aria-valuenow') === '100'
-    )
-    await page.keyboard.press('Control+Shift+f')
-    await page.fill('#findText', '123')
-    await page.press('#findText', 'Enter')
-    await page.locator('#findResults button').filter({ hasText: '123' }).click()
-    await page.waitForFunction(
-      () => Number(document.getElementById('historyRail').getAttribute('aria-valuenow')) < 50
-    )
-    await page.waitForFunction(() =>
-      document.querySelector('.xterm-rows').textContent.includes('123')
-    )
-    await page.keyboard.press('Shift+End')
-    await page.waitForFunction(
-      () => document.getElementById('historyRail').getAttribute('aria-valuenow') === '100'
     )
     await page.waitForTimeout(200)
     assert.equal(state()[2], '')

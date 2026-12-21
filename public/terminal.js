@@ -27,19 +27,8 @@ async function showSessions() {
 }
 let device,
   historyBar,
-  finder,
   reconnecting = false,
   failures = 0
-async function openSearch() {
-  try {
-    const { bindFind } = await import('./find.js')
-    if (stopped || conn?.readyState !== 1) return note('请先连接终端')
-    finder ??= bindFind(t, !!historyBar, (m) => send(conn, m))
-    finder.open()
-  } catch {
-    note('无法加载搜索，请刷新页面')
-  }
-}
 function retryNow() {
   if (stopped || !reconnecting || document.hidden || !navigator.onLine) return
   clearTimeout(retry)
@@ -79,8 +68,7 @@ function connect() {
     if (typeof e.data === 'string') t.write(e.data)
     else {
       const message = JSON.parse(new TextDecoder().decode(e.data))
-      if (message.type === 'found') finder?.show(message)
-      else if (message.type === 'sessions') {
+      if (message.type === 'sessions') {
         if (message.items) {
           activeSession = message.items.find((i) => i.id === message.current)?.name || ''
           historyBar?.reset()
@@ -94,7 +82,6 @@ function connect() {
     clearTimeout(deadline)
     if (conn !== active) return
     if ($('sessionPanel').open) $('sessionPanel').close()
-    finder?.reset()
     historyBar?.reset()
     if (stopped) return
     status.className = ''
@@ -191,7 +178,6 @@ export function start(workspace) {
   if (workspace.terminalName === 'tmux')
     historyBar = bindHistory(t, host, (data) => send(conn, { type: 'scroll', ...data }))
   $('manageSessions').onclick = showSessions
-  $('findTerminal').onclick = openSearch
   window.addEventListener('online', resume)
   document.addEventListener('visibilitychange', resume)
   bindPaneLines(host)
@@ -230,11 +216,6 @@ export function start(workspace) {
   let imeKey = false
   t.attachCustomKeyEventHandler((e) => {
     if (!e.isComposing && e.type === 'keydown') {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === 'KeyF') {
-        e.preventDefault()
-        if (!e.repeat) openSearch()
-        return false
-      }
       if (
         e.shiftKey &&
         !e.ctrlKey &&
@@ -297,7 +278,6 @@ export function stop() {
   stopped = true
   window.removeEventListener('online', resume)
   document.removeEventListener('visibilitychange', resume)
-  finder?.reset()
   clearTimeout(retry)
   historyBar?.reset()
   conn?.close()

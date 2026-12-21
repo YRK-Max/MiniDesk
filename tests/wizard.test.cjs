@@ -8,8 +8,8 @@ const path = require('node:path')
 const os = require('node:os')
 const net = require('node:net')
 const { launchClient } = require('./helper.cjs')
-const { paths, findTool, load } = require('../src/config')
-const { preferences } = require('../src/preferences')
+const { paths, findTool, load } = require('../src/config.cts')
+const { preferences } = require('../src/preferences.cts')
 function start(script, env, pattern) {
   const child = spawn(process.execPath, [script], { env, stdio: ['ignore', 'pipe', 'inherit'] })
   const ready = new Promise((resolve, reject) => {
@@ -73,6 +73,11 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
       .screenshot({ path: path.join(process.env.MD_SCREENSHOTS, name + '.png') })
   }
   await page.goto(url.href)
+  const icon = await page.locator('link[rel="icon"][sizes="32x32"]').getAttribute('href')
+  assert.equal(icon, '/desk/favicon/favicon-32x32.png')
+  const iconResponse = await page.request.get(new URL(icon, url).href)
+  assert.equal(iconResponse.status(), 200)
+  assert.equal(iconResponse.headers()['content-type'], 'image/png')
   await page.waitForSelector('#next:enabled')
   assert.equal(new URL(page.url()).hash, '')
   await page.reload()

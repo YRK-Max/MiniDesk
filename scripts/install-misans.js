@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
-const { paths, load } = require('../src/config')
+const { paths, load } = require('../src/config.cts')
 const { run } = require('./common')
 run(() => {
   const target = paths()

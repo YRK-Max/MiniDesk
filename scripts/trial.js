@@ -2,8 +2,8 @@ const os = require('node:os')
 const path = require('node:path')
 const fs = require('node:fs')
 const { execFile } = require('node:child_process')
-const { paths, directory } = require('../src/config')
-const { main } = require('../src/main')
+const { paths, directory } = require('../src/config.cts')
+const { main } = require('../src/main.cts')
 const { wizard } = require('./web-setup')
 function openLocal(url) {
   if (!process.argv.includes('--open')) return

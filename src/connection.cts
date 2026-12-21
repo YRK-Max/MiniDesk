@@ -1,5 +1,5 @@
 import type { Quality } from './browser/quality.cts'
-export type Mode = 'ssh' | 'frp' | 'cloudflare' | 'proxy' | 'local'
+export type Mode = import('./remote/config.cts').RemoteConfig['mode'] | 'local'
 type Session = { edge?: { mode: Mode; source: { verified(): boolean } } }
 type Client = {
   session: Session

@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
 const { execFileSync, spawnSync } = require('node:child_process')
-const { root } = require('../src/config')
+const { root } = require('../src/config.cts')
 function unit(target) {
   const quote = (value) => JSON.stringify(value.replaceAll('%', '%%'))
   const exec = (value) => quote(value.replaceAll('$', () => '$$'))

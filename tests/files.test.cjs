@@ -9,7 +9,7 @@ const { execFileSync } = require('node:child_process')
 function unzip(file, entry) {
   if (process.platform !== 'win32')
     return execFileSync('unzip', entry ? ['-p', file, entry] : ['-Z1', file]).toString()
-  return require('../src/platform').powershell(
+  return require('../src/platform.cts').powershell(
     `
  Add-Type -AssemblyName System.IO.Compression.FileSystem
  $zip=[IO.Compression.ZipFile]::OpenRead($env:MD_ZIP)
@@ -22,10 +22,10 @@ function unzip(file, entry) {
     { MD_ZIP: file, MD_ENTRY: entry || '' }
   )
 }
-const { createService } = require('../src/service')
-const { inspect, openChecked } = require('../src/files/access')
-const { range } = require('../src/files/download')
-const { prepare } = require('../src/files/listing')
+const { createService } = require('../src/service.cts')
+const { inspect, openChecked } = require('../src/files/access.cts')
+const { range } = require('../src/files/download.cts')
+const { prepare } = require('../src/files/listing.cts')
 const port = 29579,
   origin = 'http://127.0.0.1:' + port
 const password = 'fixture-only-passwordA1!'

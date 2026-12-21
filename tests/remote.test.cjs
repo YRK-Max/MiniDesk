@@ -6,9 +6,9 @@ const os = require('node:os')
 const http = require('node:http')
 const { once } = require('node:events')
 const { fixture } = require('./helper.cjs')
-const { createService } = require('../src/service')
-const { createRemote } = require('../src/remote')
-const { parse, credentials } = require('../src/remote/config')
+const { createService } = require('../src/service.cts')
+const { createRemote } = require('../src/remote/index.cts')
+const { parse, credentials } = require('../src/remote/config.cts')
 const base = { ingress: 8751, origin: 'https://desk.example.org' }
 function temp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mini-remote-'))
@@ -140,7 +140,7 @@ test('local password protects the ingress, cookies and controls stay isolated', 
 })
 test('legacy import, staged edits, restore, credential isolation and deletion', async (t) => {
   const dir = temp(t)
-  const { profiles } = require('../src/remote/profiles')
+  const { profiles } = require('../src/remote/profiles.cts')
   const file = path.join(dir, 'remote.json')
   const config = { ...base, mode: 'cloudflare' }
   const first = 'a'.repeat(44),

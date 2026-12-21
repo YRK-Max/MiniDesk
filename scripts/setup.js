@@ -1,8 +1,8 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { parseArgs } = require('node:util')
-const { defaults, paths, findTool, validate, tools } = require('../src/config')
-const { install } = require('../src/install')
+const { defaults, paths, findTool, validate, tools } = require('../src/config.cts')
+const { install } = require('../src/install.cts')
 const { newPassword, run, checkPort } = require('./common')
 async function setup() {
   const { values: v } = parseArgs({
@@ -42,7 +42,7 @@ async function setup() {
       (await confirm({ message: '启用独立远程 Chrome？', default: false })))
   if (!batch && c.browser.enabled)
     c.terminal.enabled = await confirm({
-      message: '启用 ' + require('../src/platform').terminalName + ' 终端？',
+      message: '启用 ' + require('../src/platform.cts').terminalName + ' 终端？',
       default: true,
     })
   if (!batch && (await confirm({ message: '开放一个只读下载目录？', default: false }))) {

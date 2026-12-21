@@ -115,7 +115,7 @@ type ActiveConfig = {
   files: { enabled: boolean }
 }
 const version: string = require('../package.json').version
-const terminalName: string = require('./platform').terminalName
+const { terminalName }: import('./platform.cts').API = require('./platform.cts')
 function runtimeInfo(active: ActiveConfig) {
   return {
     platform: process.platform,
@@ -131,4 +131,6 @@ function runtimeInfo(active: ActiveConfig) {
   }
 }
 export type RuntimeReport = ReturnType<Metrics['snapshot']> & ReturnType<typeof runtimeInfo>
-module.exports = { createMetrics, runtimeInfo }
+const api = { createMetrics, runtimeInfo }
+export type API = typeof api
+module.exports = api

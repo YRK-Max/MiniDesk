@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { fixture } = require('./helper.cjs')
 const { once } = require('node:events')
 const { WebSocket } = require('ws')
-const { createService } = require('../src/service')
+const { createService } = require('../src/service.cts')
 test('origin, login, single sign-on and logout', async (t) => {
   const origin = 'http://127.0.0.1:29577'
   const browser = {
@@ -143,4 +143,35 @@ test('idle sockets close even when checks and output continue', async (t) => {
   assert.equal((await closed)[0], 4001)
   clearInterval(timer)
   assert.equal((await check()).status, 403)
+})
+
+test('public icons use local PNGs and only the declared entries are served', async (t) => {
+  const app = createService({
+    origin: 'http://127.0.0.1:29577',
+    security: await fixture('PublicIcon1!'),
+  })
+  app.server.listen(29577, '127.0.0.1')
+  await once(app.server, 'listening')
+  t.after(() => app.stop())
+  const root = 'http://127.0.0.1:29577/desk/'
+  const response = await fetch(root)
+  assert.match(response.headers.get('content-security-policy'), /img-src [^;]*'self'/)
+  const html = await response.text()
+  for (const [name, size] of [
+    ['logo', 256],
+    ['favicon-32x32', 32],
+    ['favicon-16x16', 16],
+    ['apple-touch-icon', 180],
+  ]) {
+    const path = 'favicon/' + name + '.png'
+    assert.ok(html.includes('href="/desk/' + path + '"'))
+    const icon = await fetch(root + path)
+    assert.equal(icon.status, 200)
+    assert.equal(icon.headers.get('content-type'), 'image/png')
+    const png = Buffer.from(await icon.arrayBuffer())
+    assert.equal(png.readUInt32BE(16), size)
+    assert.equal(png.readUInt32BE(20), size)
+  }
+  for (const path of ['favicon/other.png', 'find.js'])
+    assert.equal((await fetch(root + path)).status, 403)
 })

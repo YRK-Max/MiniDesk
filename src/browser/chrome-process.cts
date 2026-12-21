@@ -1,11 +1,5 @@
 'use strict'
-const {
-  windows,
-  powershell,
-}: {
-  windows: boolean
-  powershell: (command: string, env: Record<string, string>, async: true) => Promise<string>
-} = require('../platform')
+const { windows, powershell }: import('../platform.cts').API = require('../platform.cts')
 function headless(platform = process.platform, env = process.env) {
   return platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY
 }
@@ -31,7 +25,8 @@ async function reservePort() {
   if (!address || typeof address === 'string') throw Error('Chrome 端口不可用')
   return address.port
 }
-async function startChrome(profile: string, { chrome, lsof }: { chrome: string; lsof: string }) {
+async function startChrome(profile: string, { chrome, lsof }: { chrome: string; lsof?: string }) {
+  const listenerTool = lsof ?? 'lsof'
   const port = await reservePort()
   const proc = spawn(
     chrome,
@@ -106,7 +101,7 @@ async function startChrome(profile: string, { chrome, lsof }: { chrome: string; 
           .map((ip) => 'n' + (ip === '::1' ? '[::1]' : ip) + ':' + port)
       : (
           await runFile(
-            lsof,
+            listenerTool,
             ['-nP', '-a', '-p', String(proc.pid), '-iTCP:' + port, '-sTCP:LISTEN', '-Fn'],
             { encoding: 'utf8', timeout: 3000 }
           )

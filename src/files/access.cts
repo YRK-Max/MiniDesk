@@ -1,13 +1,24 @@
-const { isDiskRoot } = require('../platform')
-const fs = require('node:fs/promises')
-const { constants } = require('node:fs')
-const path = require('node:path')
+export type Entry = Awaited<ReturnType<typeof inspect>>
+export type Root = import('../config.cts').Config['files']['roots'][number]
+function fileError(error: unknown) {
+  const code =
+    error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : ''
+  const status =
+    error instanceof Error && 'status' in error && typeof error.status === 'number'
+      ? error.status
+      : undefined
+  return { code, status }
+}
+const { isDiskRoot }: import('../platform.cts').API = require('../platform.cts')
+const fs: typeof import('node:fs/promises') = require('node:fs/promises')
+const { constants }: typeof import('node:fs') = require('node:fs')
+const path: typeof import('node:path') = require('node:path')
 
-function reject(status = 403) {
+function reject(status = 403): never {
   throw Object.assign(Error('File request rejected'), { status })
 }
 // Apply the same policy to direct requests, directory listings and ZIP members.
-function allowed(name) {
+function allowed(name: unknown): name is string {
   return (
     typeof name === 'string' &&
     name.length > 0 &&
@@ -23,7 +34,7 @@ function allowed(name) {
     )
   )
 }
-async function inspect(root, parts) {
+async function inspect(root: string, parts: unknown) {
   if (
     !root ||
     isDiskRoot(root) ||
@@ -52,7 +63,7 @@ async function inspect(root, parts) {
     ino: stat.ino,
   }
 }
-async function openChecked(item) {
+async function openChecked(item: Entry) {
   const handle = await fs.open(
     item.file,
     constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
@@ -78,7 +89,7 @@ async function openChecked(item) {
   }
 }
 // Check access from the service account without listing file names.
-async function checkRoots(roots) {
+async function checkRoots(roots: Root[]) {
   let available = 0
   for (const { path: root, name } of roots) {
     try {
@@ -87,9 +98,12 @@ async function checkRoots(roots) {
       await dir.close()
       available++
     } catch (e) {
-      console.error('MiniDesk file root unavailable', name, e.code || e.status)
+      const { code, status } = fileError(e)
+      console.error('MiniDesk file root unavailable', name, code || status)
     }
   }
   console.error('MiniDesk file roots ready', available, '/', roots.length)
 }
-module.exports = { allowed, inspect, openChecked, reject, checkRoots }
+const api = { allowed, inspect, openChecked, reject, checkRoots, fileError }
+export type API = typeof api
+module.exports = api

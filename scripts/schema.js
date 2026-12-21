@@ -1,6 +1,6 @@
 const { z } = require('zod')
 const fs = require('node:fs')
-const { schema, defaults } = require('../src/config')
+const { schema, defaults } = require('../src/config.cts')
 const sample = structuredClone(defaults)
 sample.browser.enabled = true
 sample.services.push({ name: 'Local app', host: 'localhost', port: 3000, quick: true })

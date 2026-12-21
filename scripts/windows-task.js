@@ -1,6 +1,6 @@
 const path = require('node:path')
-const { powershell } = require('../src/platform')
-const { root } = require('../src/config')
+const { powershell } = require('../src/platform.cts')
+const { root } = require('../src/config.cts')
 // Use the signed-in account's interactive token. No password is stored.
 function manage(action, target) {
   const result = powershell(

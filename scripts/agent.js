@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
-const { paths, root, load, tools } = require('../src/config')
+const { paths, root, load, tools } = require('../src/config.cts')
 const { setTimeout: delay } = require('node:timers/promises')
 const { run, checkPort } = require('./common')
 function plist(target) {

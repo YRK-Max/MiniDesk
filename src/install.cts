@@ -1,9 +1,10 @@
-const fs = require('node:fs')
-const path = require('node:path')
-const { directory } = require('./config')
-const { openStore } = require('./security/store.cts')
-const { initialize } = require('./security/password.cts')
-async function install(target, c, username, password) {
+import type { Paths, Config } from './config.cts'
+const fs: typeof import('node:fs') = require('node:fs')
+const path: typeof import('node:path') = require('node:path')
+const { directory }: import('./config.cts').API = require('./config.cts')
+const { openStore }: import('./security/store.cts').API = require('./security/store.cts')
+const { initialize }: import('./security/password.cts').API = require('./security/password.cts')
+async function install(target: Paths, c: Config, username: string, password: string) {
   directory(target)
   const temp = fs.mkdtempSync(path.join(target.dir, '.setup-'))
   const file = path.join(temp, 'config.json'),
@@ -28,4 +29,6 @@ async function install(target, c, username, password) {
     fs.rmSync(temp, { recursive: true, force: true })
   }
 }
-module.exports = { install }
+const api = { install }
+export type API = typeof api
+module.exports = api

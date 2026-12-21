@@ -1,6 +1,6 @@
 const { run } = require('./common')
-const { paths, directory } = require('../src/config')
-const { install } = require('../src/remote/clients')
+const { paths, directory } = require('../src/config.cts')
+const { install } = require('../src/remote/clients.cts')
 run(async () => {
   const target = paths()
   directory(target)

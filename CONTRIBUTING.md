@@ -14,9 +14,12 @@ npm run test:relay
 
 ### 类型与运行状态
 
-Node 24 直接执行采用可擦除类型语法的 CommonJS TypeScript 文件（`.cts`）。现有 JavaScript 按模块逐步接入类型检查。CI 执行 `npm run typecheck`，覆盖 `src/**/*.cts`、画面协议、Canvas 绘制、连接诊断和运行状态页。运行服务无需单独编译。
+Node 24 直接执行采用可擦除类型语法的 CommonJS TypeScript 文件（`.cts`）。`src/` 下的服务端模块使用 TypeScript，浏览器共用的密码规则保留为 `password-policy.mjs`。根目录的 `server.js` 负责读取启动参数并加载 `src/main.cts`。CI 执行 `npm run typecheck`，覆盖 `src/**/*.cts`、画面协议、Canvas 绘制、连接诊断和运行状态页。运行服务无需单独编译。
 
 - 服务端模块使用 `.cts`，在 `require` 中写明扩展名。用 `import type` 引入类型。跨模块调用时可导出 `type API = typeof api`，并为调用方的 `require` 标注该类型。浏览器直接加载的脚本使用 JSDoc 引用服务端响应类型，并加入 `tsconfig.json`。
+- `src/config.cts` 和 `src/remote/config.cts` 从 Zod 校验规则推导本机与远程配置类型。设置更新先通过校验，再写入磁盘。变更配置结构时请同步检查旧配置加载和设置页保存。
+- `src/files/access.cts` 统一检查授权目录、路径片段和文件身份。列表、单文件与 ZIP 下载复用该检查。下载任务仅属于创建它的会话。
+- `src/remote/index.cts` 管理入口切换，`tunnel.cts` 负责进程生命周期，`edge.cts` 处理 HTTPS 和 WebSocket 探测。运行 `npm run test:relay` 需要本机 OpenSSL，测试只连接本机回环地址。
 - `src/channel.cts` 统一读取终端与 Chrome 的消息，只校验外层对象与消息类型。各处理函数仍需校验载荷字段。新增消息时同步检查无效输入、断线及重连路径。
 - `src/auth.cts` 管理会话、敏感操作及撤销。账号、来源验证、审计、限流和脱敏逻辑位于 `src/security/`。修改认证流程后运行安全、服务与远程入口测试。
 - `src/connection.cts` 只读取当前登录会话的活动连接，按预览连接保留最近 5 次采样。重连会重新采样。`public/diagnostics.js` 与服务端共享 `ConnectionReport` 类型。

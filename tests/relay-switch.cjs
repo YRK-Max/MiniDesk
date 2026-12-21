@@ -9,7 +9,7 @@ const net = require('node:net')
 const { once } = require('node:events')
 const { setTimeout: wait } = require('node:timers/promises')
 const assert = require('node:assert/strict')
-const { createRemote } = require('../src/remote')
+const { createRemote } = require('../src/remote/index.cts')
 
 if (process.argv[2] !== '--child') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-relay-'))

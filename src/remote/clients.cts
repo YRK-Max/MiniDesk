@@ -1,19 +1,23 @@
-const fs = require('node:fs')
-const path = require('node:path')
-const { createHash } = require('node:crypto')
-const { promisify } = require('node:util')
-const run = promisify(require('node:child_process').execFile)
-const { findTool } = require('../config')
-const { windows } = require('../platform')
-const releases = require('./releases.json')
+const fs: typeof import('node:fs') = require('node:fs')
+const path: typeof import('node:path') = require('node:path')
+const { createHash }: typeof import('node:crypto') = require('node:crypto')
+const { promisify }: typeof import('node:util') = require('node:util')
+const { execFile }: typeof import('node:child_process') = require('node:child_process')
+const run = promisify(execFile)
+const { findTool }: import('../config.cts').API = require('../config.cts')
+const { windows }: import('../platform.cts').API = require('../platform.cts')
+const releases: Record<
+  'cloudflared' | 'frp',
+  { version: string; files: Record<string, string> }
+> = require('./releases.json')
 const binary = { ssh: 'ssh', cloudflare: 'cloudflared', frp: 'frpc' }
-const local = (dir, name) => path.join(dir, 'bin', name + (windows ? '.exe' : ''))
-function locate(dir, mode) {
+const local = (dir: string, name: string) => path.join(dir, 'bin', name + (windows ? '.exe' : ''))
+function locate(dir: string, mode: keyof typeof binary) {
   const name = binary[mode]
   if (!name) return
   if (mode !== 'ssh' && fs.existsSync(local(dir, name))) return local(dir, name)
   if (!windows) return findTool(name)
-  const system = path.join(process.env.SystemRoot, 'System32')
+  const system = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
   if (mode === 'ssh') return findTool(name, path.join(system, 'OpenSSH', 'ssh.exe'))
   for (const folder of (process.env.PATH || '').split(';')) {
     if (!path.isAbsolute(folder)) continue
@@ -21,7 +25,7 @@ function locate(dir, mode) {
     if (file) return file
   }
 }
-async function install(dir, mode) {
+async function install(dir: string, mode: keyof typeof binary) {
   if (!['cloudflare', 'frp'].includes(mode)) throw Error('请先在主机安装 OpenSSH 客户端')
   const name = binary[mode],
     cloud = mode === 'cloudflare',
@@ -38,8 +42,10 @@ async function install(dir, mode) {
   if (!fs.lstatSync(folder).isDirectory()) throw Error('客户端目录异常')
   const work = fs.mkdtempSync(path.join(folder, 'install-'))
   const archive = path.join(work, asset)
-  const tool = (key) =>
-    windows ? path.join(process.env.SystemRoot, 'System32', key + '.exe') : '/usr/bin/' + key
+  const tool = (key: string) =>
+    windows
+      ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', key + '.exe')
+      : '/usr/bin/' + key
   try {
     await run(
       tool('curl'),
@@ -83,4 +89,6 @@ async function install(dir, mode) {
     fs.rmSync(work, { recursive: true, force: true })
   }
 }
-module.exports = { locate, install }
+const api = { locate, install }
+export type API = typeof api
+module.exports = api

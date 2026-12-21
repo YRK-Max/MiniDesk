@@ -5,13 +5,13 @@ const {
   inside,
   candidates,
   privateDirectory,
-} = require('./platform')
-const fs = require('node:fs')
-const os = require('node:os')
-const path = require('node:path')
-const { createHash } = require('node:crypto')
-const { z } = require('zod')
-const defaults = require('../config/default.json')
+}: import('./platform.cts').API = require('./platform.cts')
+const fs: typeof import('node:fs') = require('node:fs')
+const os: typeof import('node:os') = require('node:os')
+const path: typeof import('node:path') = require('node:path')
+const { createHash }: typeof import('node:crypto') = require('node:crypto')
+const { z }: typeof import('zod') = require('zod')
+const defaults: Config = require('../config/default.json')
 const root = path.resolve(__dirname, '..')
 const label = z
   .string()
@@ -77,10 +77,12 @@ function paths(home = process.env.MINIDESK_HOME || path.join(os.homedir(), '.min
     socket: 'minidesk-' + createHash('sha256').update(dir).digest('hex').slice(0, 12),
   }
 }
-function directory(target) {
+export type Config = import('zod').infer<typeof schema>
+export type Paths = ReturnType<typeof paths>
+function directory(target: Paths) {
   const created = fs.mkdirSync(target.dir, { mode: 0o700, recursive: true })
   const s = fs.lstatSync(target.dir)
-  if (!s.isDirectory() || (!windows && (s.uid !== process.getuid() || s.mode & 0o077)))
+  if (!s.isDirectory() || (!windows && (s.uid !== process.getuid?.() || s.mode & 0o077)))
     throw Error('数据目录必须由当前用户拥有且权限为 700')
   if (windows) privateDirectory(target.dir, !!created)
   for (const file of [target.database, target.file, target.profile]) {
@@ -88,7 +90,7 @@ function directory(target) {
       throw Error('运行数据不能使用符号链接')
   }
 }
-function findTool(name, override) {
+function findTool(name: string, override?: string | null) {
   const choices = override ? [override] : candidates(name)
   return choices.find((p) => {
     try {
@@ -99,7 +101,7 @@ function findTool(name, override) {
     }
   })
 }
-function validate(value, target = paths(), fromDisk = false) {
+function validate(value: unknown, target = paths(), fromDisk = false) {
   const parsed = schema.safeParse(value)
   if (!parsed.success)
     throw Error(
@@ -148,8 +150,8 @@ function load(target = paths()) {
   const saved = JSON.parse(fs.readFileSync(target.file, 'utf8'))
   return validate(saved, target, true)
 }
-function tools(c) {
-  const list = {}
+function tools(c: Config) {
+  const list: Partial<Record<'powershell' | 'tmux' | 'chrome' | 'lsof', string | undefined>> = {}
   if (c.terminal.enabled) {
     const shell = windows ? 'powershell' : 'tmux'
     list[shell] = findTool(shell, c.terminal.executable)
@@ -162,4 +164,6 @@ function tools(c) {
     if (!file) throw Error('未找到 ' + name + '，请安装或检查可执行文件路径')
   return list
 }
-module.exports = { paths, root, defaults, load, validate, schema, findTool, tools, directory }
+const api = { paths, root, defaults, load, validate, schema, findTool, tools, directory }
+export type API = typeof api
+module.exports = api
