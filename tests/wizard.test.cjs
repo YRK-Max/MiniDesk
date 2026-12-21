@@ -62,7 +62,9 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
     403
   )
   client = await launchClient()
-  const page = await client.newPage({ viewport: { width: 1120, height: 850 } })
+  const page = await client.newPage({
+    viewport: { width: 1120, height: process.env.MD_SCREENSHOTS ? 1100 : 850 },
+  })
   page.setDefaultTimeout(12000)
   page.on('pageerror', (e) => console.error(e.message))
   const shot = async (name, selector) => {
@@ -204,7 +206,6 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   const stoppedAt = polls
   await page.click('[data-page=options]')
   await page.waitForSelector('#saveOptions:enabled')
-  await shot('settings', '#settings')
   await page.waitForTimeout(2200)
   assert.equal(polls, stoppedAt)
   const current = await (await api('preferences')).json()
@@ -238,7 +239,15 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   await items.last().locator('.up').click()
   assert.equal(await items.first().locator('[name=name]').inputValue(), 'Preview')
   await items.first().locator('.remove').click()
-  await shot('services', '#settings')
+  if (process.env.MD_SCREENSHOTS) {
+    // Keep the machine-specific temporary directory out of the public screenshot.
+    const input = page.locator('[name=folderPath]').first()
+    const original = await input.inputValue()
+    await input.fill('/srv/share')
+    await input.blur()
+    await shot('services', '#settings')
+    await input.fill(original)
+  }
   await page.fill('#deviceName', 'Desk Test')
   await page.fill('#fontSize', '17')
   await page.fill('#idleMinutes', '25')

@@ -1,22 +1,56 @@
 # MiniDesk
 
-Run `npm run trial -- --open` from a separate checkout for a local trial. It uses `~/.minidesk-trial`, suggests a free port starting at 9750 and disables relay activation. Stop with Ctrl+C and run the command again to resume. The terminal still runs with your actual system permissions.
+[简体中文](README.md) · [Quick start](#quick-start) · [Remote access](#remote-access) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Security](SECURITY.md)
 
-[简体中文](README.md)
+MiniDesk is a self-hosted workspace for one person. Run it on your own computer and connect from a desktop or mobile browser to use a terminal, preview local web apps and download files from selected folders. The interface and setup prompts are in Chinese.
 
-MiniDesk is a single-user, self-hosted workspace for macOS, Windows 11 and Linux. Tested on macOS and a Debian 13 ARM64 VM. Native Windows remains a preview target. It provides a terminal, an optional dedicated Chrome session and opt-in read-only downloads.
+![Example workspace with two tmux panes and a dedicated Chrome session](docs/images/workspace.png)
 
-Install Node.js 24.24 or newer and npm. Use tmux on macOS and Linux. On Debian or Ubuntu install tmux, python3, build-essential and lsof. Linux uses headless Chrome when no desktop display is detected. On Windows use a local NTFS data directory and npm.cmd. The native PowerShell session ends on disconnect. Install inside WSL2 for persistent tmux sessions. Background startup uses LaunchAgent, systemd user services or Windows Task Scheduler. Chrome is optional for normal use. Open the repository or extracted source directory in a terminal as a non-root user.
+Start a development server in the terminal, then enter `5173` in the browser pane to open it on the host. Save frequently used ports as shortcuts on the browser start page.
 
-Run `npm run launch` to install project dependencies and start the workspace. On first use open the private one-time link on the host within ten minutes. Existing installations start directly. The Settings dialog includes account security, workspace configuration and runtime metrics. Runtime shows service CPU and RSS, event loop utilization, browser frame rate, payload bandwidth, frame acknowledgement time, request latency and connection counts. It refreshes every two seconds while visible. Polling does not extend the login session. Select a one-minute or five-minute chart and hover for samples. History stays in memory until restart. A dedicated worker encodes browser frames. Frame pacing, scaling and compression adapt to acknowledgement time, with a full-resolution refresh after motion stops. Workspace edits take effect after password confirmation. Add a service name, host and unique port under Settings to route numeric input in the built-in browser. The home checkbox adds a shortcut to the start page. Disabling a module closes its active connections. Direct edits to config.json still require a restart. Manage shared folders and new remote access permissions on the host.
+> [!IMPORTANT]
+> Run MiniDesk as a regular user. The terminal has the same permissions as that user. Folder restrictions apply only to the download module. Keep your credentials and data directory private. The default configuration listens on loopback and enables only the terminal.
 
-Click the host name for connection diagnostics and per-browser quality settings. Frame rate, bandwidth and acknowledgement time use the last five samples from the active preview connection. Reconnecting resets these samples. In tmux, Shift+PageUp and Shift+PageDown navigate history and Shift+End returns to live output. Desktop browsers use the configured tmux session. Phones and tablets share a separate session with the suffix `~mobile`, so their input and window sizes do not affect desktop terminals. Reconnecting resumes the corresponding session.
+## Quick start
 
-On mobile, the keyboard button toggles text input. Hold an arrow to repeat it or tap Ctrl before a letter. Open the split icon beside the keyboard for shortcuts and tmux window management. Tap a pane in the preview to select it. Hold a window name or tap its menu to rename or close it. Closing a window can terminate its processes. The panel keeps the last window open.
+Install Git, Node.js **24.24.0 or newer** and npm on the host. See [platform instructions](docs/platforms.md) for system packages. The optional remote browser requires Chrome or a supported Chromium installation on the host.
 
-With split tmux panes, mouse and touch selections stay within the pane where the drag began. In a mobile tmux terminal, swipe vertically to scroll, swipe horizontally with two fingers to switch windows, tap a pane to select it, or double-tap to toggle zoom. Hold and drag to copy text on release if clipboard access is allowed.
+| Host | Terminal | Start at login | Status |
+| --- | --- | --- | --- |
+| macOS | tmux (`brew install tmux`) | LaunchAgent | Tested locally |
+| Linux | tmux | systemd user service | An earlier version was tested on Debian 13 ARM64 |
+| Windows 11 | PowerShell / ConPTY | Task Scheduler | Preview, pending native verification |
 
-For a headless installation use the CLI wizard.
+### Get the source
+
+```sh
+git clone https://github.com/shaneworld/MiniDesk.git
+cd MiniDesk
+```
+
+Alternatively, extract a source ZIP and open the directory containing `package.json`. Choose one of the following ways to start. In Windows PowerShell, use `npm.cmd` if script execution is restricted.
+
+### Set up a persistent workspace
+
+```sh
+npm run launch
+```
+
+1. The launcher installs dependencies from the lockfile. Open the one-time URL printed by the terminal on the host within ten minutes. Treat this link as a credential.
+2. [Create your account](docs/images/setup.png), choose a host name and port, and enable the features you need. Use a 10–128 character password containing uppercase and lowercase letters, a digit and a special character, with no leading or trailing spaces.
+3. Click **打开 MiniDesk** and sign in. The default URL is [http://127.0.0.1:8750/desk/](http://127.0.0.1:8750/desk/). Use the port printed by the service and keep the trailing slash.
+
+Press Ctrl+C to stop. Running `npm run launch` again resumes your installation. For automatic startup, stop the foreground process and run `npm run autostart`.
+
+### Try it locally
+
+```sh
+npm run trial -- --open
+```
+
+The trial picks a free port starting at 9750. It uses separate credentials, Chrome data and a tmux server. Remote access and automatic startup are disabled. Press Ctrl+C to stop and repeat the command to resume. The terminal still operates on your real files. Use a separate checkout if another instance is running.
+
+### Headless installation
 
 ```sh
 npm ci
@@ -25,12 +59,44 @@ npm run doctor
 npm start
 ```
 
-The setup prompts are in Chinese. Enter a device name, username, port and a 10–128 character password containing uppercase and lowercase letters, a digit and a special character, without leading or trailing whitespace. For the sequence above decline automatic startup. If you choose automatic startup, use `npm run status` instead of running another server. Open [the local workspace](http://127.0.0.1:8750/desk/) on the host. Use the URL printed by the service if you selected another port.
+Decline automatic startup for this sequence. If you enabled it, check `npm run status` instead of starting a second instance. Linux can run Chrome headlessly. Use [SSH local forwarding](docs/deployment.md) to reach the host from another computer.
 
-Private state is stored in `~/.minidesk`. Use `npm run reset-password` on the host to change a forgotten password. The host binds only to 127.0.0.1. On the host, open Settings → 远程访问 to manage an SSH reverse tunnel to an ECS/VPS, Cloudflare Tunnel, FRP or a custom proxy. Configure the dedicated HTTPS hostname and relay first. See the [remote access guide](docs/remote.md) and [ECS Nginx example](deploy/nginx/ecs.conf). The terminal runs with your host account's privileges. Never share credentials or publish the data directory.
+## Using MiniDesk
 
-Follow the [four setup walkthroughs](README.md#四种接入方式的操作步骤) and the [client IP verification guide](docs/remote.md#来源地址验证). Share specific folders only. Disk roots are excluded.
+- **Terminal.** Drag to copy. In tmux, selection stays within the pane where the drag began. Shift+Enter and Ctrl+Enter send a line break. Use the scrollbar or Shift+PageUp / PageDown to browse history and Shift+End to return to live output.
+- **tmux.** Press and release Ctrl+B, then use `c` for a new window, a number to switch, `%` or `"` to split, an arrow to change panes or `z` to toggle zoom.
+- **Mobile.** Tap the keyboard button to toggle text input. Hold an arrow to repeat, or tap Ctrl before a letter. The split icon opens shortcuts and tmux controls. Hold a window name to rename or close it. Swipe vertically to scroll, swipe horizontally with two fingers to switch windows, tap a pane to select it or double-tap to zoom. Hold and drag to copy.
+- **Reconnection.** Desktop browsers share the configured tmux session. Phones and tablets share a separate session ending in `~mobile`, so phone rotation leaves desktop dimensions unchanged. Native Windows starts a new PowerShell process after disconnection. Use WSL2 for tmux persistence.
+- **Browser.** The dedicated host profile retains website logins and tabs. Opening the remote browser on another device transfers control to it. In the address bar, `localhost` refers to the host.
+- **Downloads.** On the host, open [设置 → 工作台](docs/images/services.png) to add specific absolute folder paths and enable read-only downloads. Disk roots are excluded. The first access in a login session requires password confirmation. Files support resumable downloads. Select multiple files or a folder for a ZIP.
+- **Diagnostics.** Click the host name for [connection quality](docs/images/connection.png) and per-client quality settings. [设置 → 运行状态](docs/images/status.png) shows CPU, memory, frame rate, bandwidth and latency. History covers up to five minutes and clears on restart.
 
-Save and test multiple profiles on the host. Edits stay pending until applied. MiniDesk checks HTTPS and WebSocket before and after switching and tries to restore the previous connection on failure. Shared ports or tunnels require a brief interruption and confirmation.
+## Remote access
 
-[Configuration example](config/example.json) · [Nginx template](deploy/nginx/minidesk.conf) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party fonts](docs/fonts.md)
+First verify local access. On the host, open [设置 → 远程访问](docs/images/remote.png). Choose a dedicated HTTPS hostname and configure WebSocket forwarding. Keep the local management port, relay port and Chrome debugging interface private.
+
+| Available infrastructure | Setup guide in Chinese |
+| --- | --- |
+| ECS or VPS | [SSH reverse tunnel](docs/remote.md#ecs--vps-中转) and [Nginx template](deploy/nginx/ecs.conf) |
+| Cloudflare-managed domain | [Cloudflare Tunnel](docs/remote.md#cloudflare-tunnel) |
+| Existing FRP server | [FRP instructions](docs/remote.md#frp-和同机代理) and [server template](deploy/frp/frps.toml.example) |
+| HTTPS reverse proxy on the host | [Custom proxy](README.md#4-已有同机-https-反向代理) |
+
+Save and test a profile before enabling it. Verify HTTPS, WebSocket and [client IP forwarding](docs/remote.md#来源地址验证), then try `https://desk.example.org/desk/` using your hostname from another network. Profile switching may briefly interrupt connections. For a manually managed `server.origin`, follow the [manual deployment guide](docs/deployment.md).
+
+## Maintenance
+
+Normal data lives in `~/.minidesk/` and trial data in `~/.minidesk-trial/`. To relocate normal data, set `MINIDESK_HOME` to a dedicated absolute path outside the source tree. Stop the service before backing up or upgrading. Keep the database, browser profile and tunnel credentials out of Git.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run doctor` | Check dependencies, configuration and port availability before startup |
+| `npm run reset-password` | Reset the account password on the host and revoke logins |
+| `npm run autostart` | Install or update the background task and start it |
+| `npm run status` | Check the background task |
+| `npm run stop` / `npm run restart` | Stop or restart the background task |
+| `npm run uninstall` | Remove the task while keeping user data |
+
+To upgrade, save unfinished browser work, stop the service, update the source, run `npm ci` and start again. Reinstall the background task if the project or Node.js path changed.
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Font licenses](docs/fonts.md)
