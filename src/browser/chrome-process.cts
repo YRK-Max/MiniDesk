@@ -1,29 +1,37 @@
 'use strict'
-const { windows, powershell } = require('../platform')
+const {
+  windows,
+  powershell,
+}: {
+  windows: boolean
+  powershell: (command: string, env: Record<string, string>, async: true) => Promise<string>
+} = require('../platform')
 function headless(platform = process.platform, env = process.env) {
   return platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY
 }
-function checkListeners(listeners, port) {
+function checkListeners(listeners: string[], port: number) {
   if (
     !listeners.length ||
     listeners.some((line) => line !== 'n127.0.0.1:' + port && line !== 'n[::1]:' + port)
   )
     throw Error('Chrome 控制接口未限定在本机')
 }
-const { chromium } = require('playwright-core')
-const { spawn, execFile } = require('node:child_process')
-const runFile = require('node:util').promisify(execFile)
-const net = require('node:net')
-const { setTimeout: delay } = require('node:timers/promises')
+const { chromium }: typeof import('playwright-core') = require('playwright-core')
+const { spawn, execFile }: typeof import('node:child_process') = require('node:child_process')
+const { promisify }: typeof import('node:util') = require('node:util')
+const runFile = promisify(execFile)
+const net: typeof import('node:net') = require('node:net')
+const { setTimeout: delay }: typeof import('node:timers/promises') = require('node:timers/promises')
 
 async function reservePort() {
   const server = net.createServer()
-  await new Promise((res, rej) => server.once('error', rej).listen(0, '127.0.0.1', res))
-  const port = server.address().port
+  await new Promise<void>((res, rej) => server.once('error', rej).listen(0, '127.0.0.1', res))
+  const address = server.address()
   await new Promise((res) => server.close(res))
-  return port
+  if (!address || typeof address === 'string') throw Error('Chrome 端口不可用')
+  return address.port
 }
-async function startChrome(profile, { chrome, lsof }) {
+async function startChrome(profile: string, { chrome, lsof }: { chrome: string; lsof: string }) {
   const port = await reservePort()
   const proc = spawn(
     chrome,
@@ -45,7 +53,7 @@ async function startChrome(profile, { chrome, lsof }) {
   })
   const done = new Promise((resolve) => proc.once('exit', resolve))
   const running = () => !failed && proc.exitCode === null && proc.signalCode === null
-  let browser
+  let browser: import('playwright-core').Browser | undefined
   async function close() {
     if (!running()) return
     if (browser?.isConnected()) {
@@ -62,17 +70,18 @@ async function startChrome(profile, { chrome, lsof }) {
   }
   try {
     const root = 'http://127.0.0.1:' + port
-    let endpoint
+    let endpoint: string | undefined
     for (let i = 0; i < 100 && running(); i++) {
       try {
-        const info = await (
+        const info: { webSocketDebuggerUrl?: unknown } = await (
           await fetch(root + '/json/version', {
             signal: AbortSignal.timeout(500),
             redirect: 'error',
           })
         ).json()
         if (
-          info.webSocketDebuggerUrl?.startsWith('ws://127.0.0.1:' + port + '/devtools/browser/')
+          typeof info.webSocketDebuggerUrl === 'string' &&
+          info.webSocketDebuggerUrl.startsWith('ws://127.0.0.1:' + port + '/devtools/browser/')
         ) {
           endpoint = info.webSocketDebuggerUrl
           break
@@ -106,7 +115,7 @@ async function startChrome(profile, { chrome, lsof }) {
           .filter((line) => line.startsWith('n'))
     if (!running()) throw Error('专用 Chrome 已退出')
     checkListeners(listeners, port)
-    browser = await chromium.connectOverCDP(endpoint, { timeout: 10000, acceptDownloads: true })
+    browser = await chromium.connectOverCDP(endpoint, { timeout: 10000 })
     const ctx = browser.contexts()[0]
     if (!ctx) throw Error('Chrome 连接失败')
     return { ctx, port, close }
@@ -115,4 +124,6 @@ async function startChrome(profile, { chrome, lsof }) {
     throw e
   }
 }
-module.exports = { startChrome, headless, checkListeners }
+const api = { startChrome, headless, checkListeners }
+export type API = typeof api
+module.exports = api

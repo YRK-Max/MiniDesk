@@ -185,7 +185,7 @@ test('legacy import, staged edits, restore, credential isolation and deletion', 
 })
 
 test('source check distinguishes an unchanged marker from proxy-supplied addresses', async (t) => {
-  const source = require('../src/security/source').createSource(true)
+  const source = require('../src/security/source.cts').createSource(true)
   let rewrite = () => {}
   const proxy = http.createServer((req, res) => {
     rewrite(req.headers)

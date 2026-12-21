@@ -4,10 +4,10 @@ const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path'),
   crypto = require('node:crypto')
-const { openStore } = require('../src/security/store')
-const { credentials, initialize } = require('../src/security/password')
-const { createLimits } = require('../src/security/limits')
-const { redact, displayUrl } = require('../src/security/redact')
+const { openStore } = require('../src/security/store.cts')
+const { credentials, initialize } = require('../src/security/password.cts')
+const { createLimits } = require('../src/security/limits.cts')
+const { redact, displayUrl } = require('../src/security/redact.cts')
 test('account creation and password changes survive restart', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-login-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -52,7 +52,7 @@ test('mask known credentials without changing regular text', () => {
   assert.equal(redact('hello 你好'), 'hello 你好')
 })
 test('new passwords require ten characters and all four character classes', () => {
-  const { validPassword } = require('../src/security/password')
+  const { validPassword } = require('../src/security/password.cts')
   assert.ok(validPassword('Aa1234567!'))
   assert.ok(validPassword('Abcdefgh1。'))
   assert.ok(validPassword('Aa1!' + 'z'.repeat(124)))

@@ -1,7 +1,9 @@
-const crypto = require('node:crypto')
-const { promisify } = require('node:util')
+import type { DatabaseSync } from 'node:sqlite'
+type Account = { username: string; salt: Uint8Array; digest: Uint8Array; updated: number }
+const crypto: typeof import('node:crypto') = require('node:crypto')
+const { promisify }: typeof import('node:util') = require('node:util')
 const derive = promisify(crypto.argon2)
-const digest = (password, salt) =>
+const digest = (password: string, salt: Uint8Array) =>
   derive('argon2id', {
     message: Buffer.from(password),
     nonce: salt,
@@ -10,11 +12,14 @@ const digest = (password, salt) =>
     memory: 65536,
     passes: 3,
   })
-const { validPassword, passwordHint } = require('./password-policy.mjs')
-function readAccount(db) {
-  return db.prepare('SELECT * FROM account WHERE id=1').get()
+const {
+  validPassword,
+  passwordHint,
+}: typeof import('./password-policy.mjs') = require('./password-policy.mjs')
+function readAccount(db: DatabaseSync) {
+  return db.prepare('SELECT * FROM account WHERE id=1').get() as Account | undefined
 }
-async function initialize(db, username, password) {
+async function initialize(db: DatabaseSync, username: string, password: string) {
   if (!/^[a-zA-Z0-9_.-]{1,48}$/.test(username) || !validPassword(password))
     throw Error('用户名或密码格式不正确')
   const salt = crypto.randomBytes(16)
@@ -26,17 +31,18 @@ async function initialize(db, username, password) {
     Date.now()
   )
 }
-function credentials(db) {
-  const account = readAccount(db)
-  if (!account) throw Error('账号未初始化，请检查数据目录')
+function credentials(db: DatabaseSync) {
+  const stored = readAccount(db)
+  if (!stored) throw Error('账号未初始化，请检查数据目录')
+  const account = stored
   function current() {
     return readAccount(db)?.updated === account.updated
   }
-  async function verify(name, password) {
+  async function verify(name: string, password: string) {
     const hash = await digest(password, account.salt)
     return crypto.timingSafeEqual(hash, account.digest) && name === account.username && current()
   }
-  async function change(password) {
+  async function change(password: string) {
     if (!validPassword(password)) throw Error(passwordHint)
     const salt = crypto.randomBytes(16),
       hash = await digest(password, salt)
@@ -49,4 +55,6 @@ function credentials(db) {
   }
   return { username: account.username, verify, change, current }
 }
-module.exports = { credentials, initialize, readAccount, validPassword, passwordHint }
+const api = { credentials, initialize, readAccount, validPassword, passwordHint }
+export type API = typeof api
+module.exports = api

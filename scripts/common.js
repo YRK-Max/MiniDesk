@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const net = require('node:net')
-const { validPassword, passwordHint } = require('../src/security/password')
+const { validPassword, passwordHint } = require('../src/security/password.cts')
 function run(fn) {
   process.umask(0o077)
   Promise.resolve()

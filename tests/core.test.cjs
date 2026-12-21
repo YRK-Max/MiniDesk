@@ -1,9 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fixture } = require('./helper.cjs')
-const { createAuth } = require('../src/auth')
+const { createAuth } = require('../src/auth.cts')
 const { rect } = require('../src/browser/encoder.cts')
-const { size } = require('../src/browser')
+const { size } = require('../src/browser/index.cts')
 const { serve } = require('../src/assets')
 test('production cookie and session lifecycle', async () => {
   const auth = createAuth({ secure: true, ...(await fixture('example-password-testA1!')) })
@@ -46,6 +46,8 @@ test('private files cannot be served', () => {
     'app.log',
     'server.js',
     'src/config.js',
+    'src/terminal.cts',
+    'src/security/password.cts',
     '../key.sha256',
     'tests/browser.cjs',
   ])

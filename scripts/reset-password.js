@@ -1,7 +1,7 @@
 const { parseArgs } = require('node:util')
 const { paths, load } = require('../src/config')
-const { credentials } = require('../src/security/password')
-const { openStore } = require('../src/security/store')
+const { credentials } = require('../src/security/password.cts')
+const { openStore } = require('../src/security/store.cts')
 const { run, newPassword } = require('./common')
 run(async () => {
   const target = paths()

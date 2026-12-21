@@ -1,8 +1,77 @@
-const crypto = require('node:crypto')
-const { credentials, validPassword, passwordHint } = require('./security/password')
-const { createLimits, bucket } = require('./security/limits')
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Mode, ConnectionReport } from './connection.cts'
+import type { Metrics } from './metrics.cts'
+const { isIP }: typeof import('node:net') = require('node:net')
+type Edge = {
+  origin: string
+  mode: Exclude<Mode, 'local'>
+  active: boolean
+  source: ReturnType<import('./security/source.cts').API['createSource']>
+}
+type Request = IncomingMessage & { edge?: Edge }
+type Client = { device: string; source: string; edge?: Edge }
+export type Session = Client & {
+  token: string
+  id: string
+  active: number
+  created: number
+  expires: number
+  connect: ReturnType<typeof bucket>
+  filesEnabled?: boolean
+  files?: { jobs: Map<string, { until: number }>; limit: ReturnType<typeof bucket> }
+}
+type Settings = {
+  deviceName: string
+  terminal: { enabled: boolean; fontSize: number }
+  browser: { enabled: boolean }
+  files: { enabled: boolean }
+  security: { idleMinutes: number; sessionHours: number; maxSessions: number }
+}
+type Payload = Record<string, unknown>
+type AuthOptions = {
+  secure: boolean
+  localPort: string
+  store: ReturnType<import('./security/store.cts').API['openStore']>
+  maxSessions?: number
+  idleMs?: number
+  ttlMs?: number
+  workspace: {
+    deviceName: string
+    fontSize: number
+    terminal: boolean
+    browser: boolean
+    files: boolean
+    miSans: boolean
+    terminalName: string
+    fileRevision?: number
+    revision?: number
+  }
+  preferences?: {
+    save(data: Payload, session: Session): string | void
+    read(edge: boolean): unknown
+    runtime(): object
+  }
+  readMetrics?: (long: boolean) => ReturnType<Metrics['snapshot']>
+  connection?: (session: Session) => ConnectionReport
+  remote?: {
+    change(data: Payload): Promise<string | void>
+    test(): void
+    status(): { config?: { mode: Mode }; phase: string; check: unknown; checking: boolean }
+  }
+  onRevoke?: (session: Session) => void
+}
+const crypto: typeof import('node:crypto') = require('node:crypto')
+const {
+  credentials,
+  validPassword,
+  passwordHint,
+}: import('./security/password.cts').API = require('./security/password.cts')
+const {
+  createLimits,
+  bucket,
+}: import('./security/limits.cts').API = require('./security/limits.cts')
 
-const { body, respond } = require('./http')
+const { body, respond }: import('./http.cts').API = require('./http.cts')
 function createAuth({
   secure,
   localPort,
@@ -16,16 +85,17 @@ function createAuth({
   idleMs = 900000,
   ttlMs = 8 * 3600000,
   onRevoke,
-}) {
+}: AuthOptions) {
   const { db, audit } = store
   let password = credentials(db)
   const { username } = password
   const limits = createLimits(db)
-  const cookieName = (edge) => (secure || edge ? '__Host-minidesk' : 'minidesk-local-' + localPort)
-  const sessions = new Map()
+  const cookieName = (edge?: Edge) =>
+    secure || edge ? '__Host-minidesk' : 'minidesk-local-' + localPort
+  const sessions = new Map<string, Session>()
   const attempts = bucket(4, 12)
   const token = () => crypto.randomBytes(32).toString('hex')
-  function cookie(res, value, age, edge) {
+  function cookie(res: ServerResponse, value: string, age: number, edge?: Edge) {
     const name = cookieName(edge)
     res.setHeader(
       'Set-Cookie',
@@ -38,13 +108,13 @@ function createAuth({
         age
     )
   }
-  function revoke(session, reason) {
+  function revoke(session: Session, reason: string) {
     if (!sessions.delete(session.token)) return
     session.expires = 0
     onRevoke?.(session)
     audit(reason, session)
   }
-  function valid(s, now = Date.now()) {
+  function valid(s: Session | null | undefined, now = Date.now()): s is Session {
     if (!s || !sessions.has(s.token)) return false
     if (now >= s.expires || now >= s.active + idleMs) {
       revoke(s, now >= s.expires ? '登录到期' : '空闲超时')
@@ -61,14 +131,14 @@ function createAuth({
     synchronize()
     for (const s of sessions.values()) valid(s)
   }
-  function get(req) {
+  function get(req: Request) {
     synchronize()
     const name = cookieName(req.edge)
     const pair = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(name + '='))
-    const s = sessions.get(pair?.slice(name.length + 1))
+    const s = pair ? sessions.get(pair.slice(name.length + 1)) : undefined
     return valid(s) && s.edge === req.edge ? s : null
   }
-  function remaining(s) {
+  function remaining(s: Session) {
     return {
       workspace: {
         ...workspace,
@@ -80,7 +150,7 @@ function createAuth({
       idleMs,
     }
   }
-  function signIn(res, old, client) {
+  function signIn(res: ServerResponse, old: Session | null, client: Client) {
     expire()
     if (old) revoke(old, '重新登录')
     if (sessions.size >= maxSessions) {
@@ -102,25 +172,37 @@ function createAuth({
     audit('登录成功', s)
     respond(res, 200, remaining(s))
   }
-  function denied(res, delay) {
+  function denied(res: ServerResponse, delay: number) {
     res.setHeader('Retry-After', Math.max(1, Math.ceil(delay / 1000)))
     respond(res, 429)
   }
-  async function protectedAction(req, res, s, client, action) {
+  async function protectedAction(
+    req: Request,
+    res: ServerResponse,
+    s: Session | null,
+    client: Client,
+    action: string
+  ) {
     if (!attempts()) return denied(res, 1000)
     const data = await body(req, ['configure', 'remote-change'].includes(action) ? 65536 : 4096)
     const login = action === 'login'
     if (!data || typeof data.password !== 'string' || data.password.length > 512)
       return respond(res, 400)
-    const key = login ? client.source : 'session:' + s.id
+    const key = login ? client.source : s ? 'session:' + s.id : null
+    if (key === null) return respond(res, 403)
     const wait = limits.retry(key, Date.now())
     if (wait > 0) return denied(res, wait)
     limits.setBusy(true)
     try {
-      if (!(await password.verify(login ? data.username : username, data.password))) {
+      if (
+        !(await password.verify(
+          login ? (typeof data.username === 'string' ? data.username : '') : username,
+          data.password
+        ))
+      ) {
         const cooldown = limits.failed(key, Date.now())
         audit(login ? '登录失败' : '敏感操作验证失败', client)
-        if (!login && cooldown >= 300000) {
+        if (s && !login && cooldown >= 300000) {
           limits.clear(key)
           revoke(s, '验证失败次数过多')
         }
@@ -131,24 +213,24 @@ function createAuth({
       if (login) return signIn(res, s, { ...client, edge: req.edge })
       if (!valid(s)) return respond(res, 401)
       if (action === 'remote-change') {
+        if (!remote || s.edge || typeof data.operation !== 'string') return respond(res, 403)
         const error = await remote.change(data)
         if (error) return respond(res, 422, { error })
-        audit(
-          {
-            save: '保存远程配置',
-            switch: '请求切换远程入口',
-            probe: '测试远程配置',
-            delete: '删除远程配置',
-            discard: '撤销远程配置修改',
-            start: '启用远程入口',
-            stop: '关闭远程入口',
-            install: '安装隧道客户端',
-          }[data.operation],
-          s
-        )
+        const actions: Record<string, string> = {
+          save: '保存远程配置',
+          switch: '请求切换远程入口',
+          probe: '测试远程配置',
+          delete: '删除远程配置',
+          discard: '撤销远程配置修改',
+          start: '启用远程入口',
+          stop: '关闭远程入口',
+          install: '安装隧道客户端',
+        }
+        audit(actions[data.operation] ?? '更新远程配置', s)
         return respond(res, 204)
       }
       if (action === 'configure') {
+        if (!preferences) return respond(res, 403)
         const error = preferences.save(data, s)
         if (error) return respond(res, 422, { error })
         audit('已更新系统设置', s)
@@ -159,7 +241,8 @@ function createAuth({
         audit('文件访问已验证', s)
       } else if (action === 'password') {
         const next = data.next
-        if (!validPassword(next)) return respond(res, 422, { error: passwordHint })
+        if (typeof next !== 'string' || !validPassword(next))
+          return respond(res, 422, { error: passwordHint })
         if (next === data.password) return respond(res, 422, { error: '新密码不能与旧密码相同。' })
         await password.change(next)
         audit('密码已修改', client)
@@ -172,7 +255,8 @@ function createAuth({
         }
       } else if (action === 'unblock') {
         if (
-          !require('node:net').isIP(data.source) ||
+          typeof data.source !== 'string' ||
+          !isIP(data.source) ||
           !limits.blocked().some((item) => item.source === data.source)
         )
           return respond(res, 400)
@@ -184,9 +268,9 @@ function createAuth({
       limits.setBusy(false)
     }
   }
-  async function api(req, res, client) {
+  async function api(req: Request, res: ServerResponse, client: Client) {
     const s = get(req)
-    const action = req.url.slice('/desk/'.length)
+    const action = (req.url ?? '').slice('/desk/'.length)
     if (action === 'login') return protectedAction(req, res, s, client, action)
     if (!s) return respond(res, 403)
     if (action === 'connection' && connection) return respond(res, 200, connection(s))
@@ -251,7 +335,7 @@ function createAuth({
       return protectedAction(req, res, s, client, action)
     respond(res, 403)
   }
-  function update(next, editor, rootsChanged) {
+  function update(next: Settings, editor: Session, rootsChanged: boolean) {
     if (rootsChanged || workspace.files !== next.files.enabled) {
       workspace.fileRevision = (workspace.fileRevision || 0) + 1
       for (const s of sessions.values()) {
@@ -276,12 +360,17 @@ function createAuth({
     const oldest = [...sessions.values()]
       .filter((s) => s !== editor)
       .sort((a, b) => a.active - b.active)
-    while (sessions.size > maxSessions) revoke(oldest.shift(), '会话达到上限，已下线')
+    for (const session of oldest) {
+      if (sessions.size <= maxSessions) break
+      revoke(session, '会话达到上限，已下线')
+    }
   }
-  function revokeEdge(edge) {
+  function revokeEdge(edge: Edge) {
     for (const session of sessions.values())
       if (session.edge === edge) revoke(session, '远程入口已关闭')
   }
   return { revokeEdge, update, get, valid, expire, api, audit, close: () => db.close() }
 }
-module.exports = { createAuth }
+const api = { createAuth }
+export type API = typeof api
+module.exports = api

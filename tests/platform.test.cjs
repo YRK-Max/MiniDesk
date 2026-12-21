@@ -5,10 +5,10 @@ const { EventEmitter } = require('node:events')
 const { spawnSync } = require('node:child_process')
 const { randomUUID } = require('node:crypto')
 const { windows, localPath, inside, candidates } = require('../src/platform')
-const { headless, checkListeners } = require('../src/browser/chrome-process')
-const { hostKey } = require('../src/browser/input')
+const { headless, checkListeners } = require('../src/browser/chrome-process.cts')
+const { hostKey } = require('../src/browser/input.cts')
 const { defaults, tools } = require('../src/config')
-const { terminal } = require('../src/terminal')
+const { terminal } = require('../src/terminal.cts')
 const { unit } = require('../scripts/systemd')
 
 test('local Windows paths and case-insensitive directory boundaries', () => {

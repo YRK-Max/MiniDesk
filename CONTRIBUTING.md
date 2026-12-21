@@ -9,11 +9,17 @@ npm run typecheck
 npm test
 npm run test:deploy
 npm run test:browser
+npm run test:relay
 ```
 
 ### 类型与运行状态
 
-Node 24 直接执行采用可擦除类型语法的 CommonJS TypeScript 文件（`.cts`）。现有 JavaScript 按模块逐步接入类型检查。CI 执行 `npm run typecheck`，覆盖 `src/**/*.cts`、画面协议、Canvas 绘制和运行状态页。新增模块请同步维护 `tsconfig.json`。运行服务无需单独编译。
+Node 24 直接执行采用可擦除类型语法的 CommonJS TypeScript 文件（`.cts`）。现有 JavaScript 按模块逐步接入类型检查。CI 执行 `npm run typecheck`，覆盖 `src/**/*.cts`、画面协议、Canvas 绘制、连接诊断和运行状态页。运行服务无需单独编译。
+
+- 服务端模块使用 `.cts`，在 `require` 中写明扩展名。用 `import type` 引入类型。跨模块调用时可导出 `type API = typeof api`，并为调用方的 `require` 标注该类型。浏览器直接加载的脚本使用 JSDoc 引用服务端响应类型，并加入 `tsconfig.json`。
+- `src/channel.cts` 统一读取终端与 Chrome 的消息，只校验外层对象与消息类型。各处理函数仍需校验载荷字段。新增消息时同步检查无效输入、断线及重连路径。
+- `src/auth.cts` 管理会话、敏感操作及撤销。账号、来源验证、审计、限流和脱敏逻辑位于 `src/security/`。修改认证流程后运行安全、服务与远程入口测试。
+- `src/connection.cts` 只读取当前登录会话的活动连接，按预览连接保留最近 5 次采样。重连会重新采样。`public/diagnostics.js` 与服务端共享 `ConnectionReport` 类型。
 
 - `src/metrics.cts` 定义运行状态响应类型并收集进程与画面统计。服务复用每秒一次的定时器，每个实例只保留最近 5 分钟内至多 300 个采样区间。指标卡按最近 5 次采样的实际间隔加权。趋势图每次返回至多 60 个点，分别按 1 次或 5 次采样汇总。内存取区间末值，确认耗时按实际收到的回执取平均值。CPU 以单核为 100%，多线程处理时可能超过 100%。内存为进程 RSS。两者均不含 Chrome 和终端子进程。
 - `POST /desk/runtime` 和 `POST /desk/runtime/5m` 经过现有登录与 Origin 校验。只读取运行中的配置摘要和内存计数，不刷新用户活动时间。不要向此接口加入路径、命令、凭据、页面内容或个人地址。页面请求耗时包含服务处理时间。

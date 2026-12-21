@@ -1,7 +1,7 @@
 const http = require('node:http')
 const { randomUUID } = require('node:crypto')
 const { WebSocket, WebSocketServer } = require('ws')
-const { createSource } = require('../security/source')
+const { createSource } = require('../security/source.cts')
 // Verify both transports through the configured public hostname. No login cookies leave the host.
 function edge(config, server, probeOnly = false) {
   const { origin, ingress } = config,

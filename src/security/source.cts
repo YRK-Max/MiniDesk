@@ -1,5 +1,6 @@
-const { isIP } = require('node:net')
-const { randomUUID } = require('node:crypto')
+type RequestInfo = Pick<import('node:http').IncomingMessage, 'headers' | 'socket'>
+const { isIP }: typeof import('node:net') = require('node:net')
+const { randomUUID }: typeof import('node:crypto') = require('node:crypto')
 function deviceName(ua = '') {
   const os = /Windows/.test(ua)
     ? 'Windows'
@@ -25,17 +26,17 @@ function deviceName(ua = '') {
 }
 // Only trust the edge's last hop after a same-origin probe confirms it replaces
 // or appends to a caller-supplied value. Fail closed to account-only throttling.
-function createSource(secure) {
-  let trusted = null,
-    probeId,
-    reason
-  function value(req, header) {
+function createSource(secure: boolean) {
+  let trusted: string | null = null,
+    probeId: string | null = null,
+    reason: string | undefined
+  function value(req: RequestInfo, header: string) {
     const raw = req.headers[header]
     if (typeof raw !== 'string') return ''
-    const ip = raw.split(',').at(-1).trim()
+    const ip = raw.split(',').at(-1)?.trim() ?? ''
     return isIP(ip) ? ip : ''
   }
-  function get(req) {
+  function get(req: RequestInfo) {
     const local = req.socket.remoteAddress
     let source = local
     if (secure) {
@@ -44,7 +45,7 @@ function createSource(secure) {
     return { source: source || 'unknown', device: deviceName(req.headers['user-agent']) }
   }
   const marker = '192.0.2.123'
-  function observe(req) {
+  function observe(req: RequestInfo) {
     if (
       !probeId ||
       req.headers['x-minidesk-check'] !== probeId ||
@@ -66,7 +67,7 @@ function createSource(secure) {
     }
     reason ??= '代理未提供有效的来源地址头。'
   }
-  async function check(origin, retries = 3) {
+  async function check(origin: string, retries = 3) {
     if (!secure) return
     const previous = trusted
     trusted = null
@@ -93,4 +94,6 @@ function createSource(secure) {
   }
   return { get, observe, check, verified: () => !!trusted }
 }
-module.exports = { createSource, deviceName }
+const api = { createSource, deviceName }
+export type API = typeof api
+module.exports = api

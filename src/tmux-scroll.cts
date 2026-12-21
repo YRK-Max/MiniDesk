@@ -1,4 +1,18 @@
-const run = require('node:util').promisify(require('node:child_process').execFile)
+import type { IPty } from 'node-pty'
+import type { TerminalSocket, Backend } from './terminal.cts'
+type Scroll = { type: 'scroll'; pane?: unknown; fraction?: unknown }
+type Find = { type: 'find'; query: unknown; id: unknown }
+type SearchResult = {
+  type: 'found'
+  id: number
+  pane?: string
+  matches: { text: string; fraction: number }[]
+  more?: boolean
+  error?: string
+}
+const { promisify }: typeof import('node:util') = require('node:util')
+const { execFile }: typeof import('node:child_process') = require('node:child_process')
+const run = promisify(execFile)
 const fields = [
   'client_pid',
   'pane_id',
@@ -15,12 +29,12 @@ const fields = [
 const format = fields.map((k) => '#{' + k + '}').join(':')
 
 // Resolve the pane from the PTY's tmux client. Never take a command target from the browser.
-function tmuxScroll(ws, pty, { executable, socket }) {
-  let timer,
+function tmuxScroll(ws: TerminalSocket, pty: Pick<IPty, 'pid'>, { executable, socket }: Backend) {
+  let timer: NodeJS.Timeout | undefined,
     busy = false,
-    queued,
+    queued: Scroll | undefined,
     closed = false
-  const invoke = async (...args) =>
+  const invoke = async (...args: string[]) =>
     (await run(executable, ['-L', socket, ...args], { timeout: 1600, maxBuffer: 65536 })).stdout
   async function inspect() {
     const list = await invoke('list-clients', '-F', format)
@@ -40,7 +54,7 @@ function tmuxScroll(ws, pty, { executable, socket }) {
       y: Number(top) + Number(height) / 2,
     }
   }
-  async function seek(state, fraction) {
+  async function seek(state: NonNullable<Awaited<ReturnType<typeof inspect>>>, fraction: number) {
     const { pane, mode, history, offset } = state
     if (!history || (mode && mode !== 'copy-mode')) return
     const target = Math.round((1 - fraction) * history)
@@ -63,17 +77,19 @@ function tmuxScroll(ws, pty, { executable, socket }) {
     )
   }
   // User text stays in this process. It never becomes a tmux argument or command.
-  const allowSearch = require('./security/limits').bucket(2, 4)
+  const { bucket }: import('./security/limits.cts').API = require('./security/limits.cts')
+  const allowSearch = bucket(2, 4)
   let searching = false
-  async function find(msg) {
+  async function find(msg: Find) {
     if (
       typeof msg.query !== 'string' ||
       !msg.query.trim() ||
       msg.query.length > 128 ||
+      typeof msg.id !== 'number' ||
       !Number.isSafeInteger(msg.id)
     )
       return
-    const response = { type: 'found', id: msg.id, matches: [] }
+    const response: SearchResult = { type: 'found', id: msg.id, matches: [] }
     if (searching || !allowSearch()) {
       response.error = '搜索过于频繁，请稍后重试。'
       ws.send(Buffer.from(JSON.stringify(response)))
@@ -92,7 +108,7 @@ function tmuxScroll(ws, pty, { executable, socket }) {
       )
       if (closed || (await inspect())?.pane !== pane) throw Error()
       const lines = stdout.split('\n')
-      const { redact } = require('./security/redact')
+      const { redact }: import('./security/redact.cts').API = require('./security/redact.cts')
       const needle = msg.query.toLowerCase()
       response.pane = pane
       for (let i = lines.length - 1; i >= 0; i--) {
@@ -120,15 +136,16 @@ function tmuxScroll(ws, pty, { executable, socket }) {
     if (!closed && !busy && !timer && queued) timer = setTimeout(flush, 55)
   }
   async function flush() {
-    timer = null
+    timer = undefined
     busy = true
     const msg = queued
-    queued = null
+    queued = undefined
     try {
       let state = await inspect()
       if (!state || closed) return
       if (
-        msg.pane === state.pane &&
+        msg?.pane === state.pane &&
+        typeof msg.fraction === 'number' &&
         Number.isFinite(msg.fraction) &&
         msg.fraction >= 0 &&
         msg.fraction <= 1
@@ -148,7 +165,7 @@ function tmuxScroll(ws, pty, { executable, socket }) {
     closed = true
     clearTimeout(timer)
   })
-  return (msg) => {
+  return (msg: Scroll | Find) => {
     if (closed || ws.readyState !== 1) return
     if (msg.type === 'find') {
       void find(msg)
@@ -158,4 +175,6 @@ function tmuxScroll(ws, pty, { executable, socket }) {
     schedule()
   }
 }
-module.exports = { tmuxScroll }
+const api = { tmuxScroll }
+export type API = typeof api
+module.exports = api

@@ -1,8 +1,8 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { directory } = require('./config')
-const { openStore } = require('./security/store')
-const { initialize } = require('./security/password')
+const { openStore } = require('./security/store.cts')
+const { initialize } = require('./security/password.cts')
 async function install(target, c, username, password) {
   directory(target)
   const temp = fs.mkdtempSync(path.join(target.dir, '.setup-'))

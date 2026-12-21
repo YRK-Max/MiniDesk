@@ -83,7 +83,9 @@ function preferences(target, active, apply) {
       c.files.roots = c.files.roots.filter((_, i) => next.keepRoots.includes(i))
     }
     if (next.services) {
-      const { address } = require('./browser/address').createAddress({ services: next.services })
+      const { address } = require('./browser/address.cts').createAddress({
+        services: next.services,
+      })
       if (next.services.some((entry) => !address(String(entry.port))))
         return '快捷服务包含无效或不可用的主机地址。'
       c.services = next.services

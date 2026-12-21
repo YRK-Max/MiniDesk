@@ -1,3 +1,4 @@
+const { previewMetrics }: import('../connection.cts').API = require('../connection.cts')
 import type { Metrics } from '../metrics.cts'
 import type { Job, Result } from './encoder.cts'
 import type { Worker as EncoderWorker } from 'node:worker_threads'
@@ -13,6 +14,7 @@ const { adaptiveQuality }: import('./quality.cts').API = require('./quality.cts'
 function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
   const inFlight: { id: number; stamp: number; timer: NodeJS.Timeout }[] = []
   const quality = adaptiveQuality()
+  const preview = previewMetrics(quality.current)
   let worker: EncoderWorker | undefined,
     pending: Job | null = null
   let latest: Buffer | null = null,
@@ -115,6 +117,7 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
         return fail()
       }
       metrics.sent(packet.length)
+      preview.sent(packet.length)
       const timer = setTimeout(() => {
         metrics.failure('timeout')
         finish()
@@ -133,6 +136,7 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
     flush()
   }
   return {
+    preview,
     quality: quality.current,
     setQuality: quality.set,
     startupFailed() {
@@ -165,9 +169,11 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
       clearTimeout(first.timer)
       const ms = performance.now() - first.stamp
       metrics.acknowledged(ms)
+      preview.acknowledged(ms)
       quality.observe(ms)
       flush()
     },
   }
 }
+export type FrameStream = ReturnType<typeof stream>
 module.exports = { stream }

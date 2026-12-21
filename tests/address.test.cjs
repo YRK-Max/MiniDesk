@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { address } = require('../src/browser/address').createAddress({
+const { address } = require('../src/browser/address.cts').createAddress({
   services: [4301, 4302].map((port) => ({ port, host: '192.0.2.222' })),
   reservedPorts: [8750],
 })

@@ -8,7 +8,19 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
-    "types": ["node"]
+    "types": ["node"],
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedSideEffectImports": true
   },
-  "include": ["src/**/*.cts", "public/frame-codec.mjs", "public/runtime.js", "public/trend.js", "public/screen.js"]
+  "include": [
+    "src/**/*.cts",
+    "public/frame-codec.mjs",
+    "public/runtime.js",
+    "public/trend.js",
+    "public/screen.js",
+    "public/diagnostics.js"
+  ]
 }

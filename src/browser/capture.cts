@@ -1,6 +1,16 @@
+import type { Page, BrowserContext, CDPSession } from 'playwright-core'
+import type { FrameStream } from './frames.cts'
 // One capture session per selected tab. Ignore frames from previous selections.
-function createCapture({ frames, alive, warn }) {
-  let cdp,
+function createCapture({
+  frames,
+  alive,
+  warn,
+}: {
+  frames: Pick<FrameStream, 'push' | 'reset'>
+  alive: () => boolean
+  warn: (message: string) => void
+}) {
+  let cdp: CDPSession | null = null,
     generation = 0
   function detach() {
     const old = cdp
@@ -8,7 +18,11 @@ function createCapture({ frames, alive, warn }) {
     if (old) return old.detach().catch(() => {})
   }
 
-  async function start(p, target, context) {
+  async function start(
+    p: Page,
+    target: { width: number; height: number },
+    context: BrowserContext
+  ) {
     const id = ++generation
     frames.reset()
     const detached = detach()
@@ -82,9 +96,11 @@ function createCapture({ frames, alive, warn }) {
       generation++
       return detach()
     },
-    wheel(data) {
+    wheel(data: { type: 'mouseWheel'; x: number; y: number; deltaX: number; deltaY: number }) {
       return cdp?.send('Input.dispatchMouseEvent', data)
     },
   }
 }
-module.exports = { createCapture }
+const api = { createCapture }
+export type API = typeof api
+module.exports = api

@@ -4,13 +4,13 @@ const path = require('node:path')
 const { randomBytes } = require('node:crypto')
 const { z } = require('zod')
 const { paths, root, defaults, validate, tools, findTool } = require('../src/config')
-const { body, respond } = require('../src/http')
+const { body, respond } = require('../src/http.cts')
 const { checkFolders } = require('../src/preferences')
 const { serve } = require('../src/assets')
 const { install } = require('../src/install')
 const { checkPort, run } = require('./common')
 const { terminalName, windows } = require('../src/platform')
-const { validPassword, passwordHint } = require('../src/security/password')
+const { validPassword, passwordHint } = require('../src/security/password.cts')
 const payload = z.strictObject({
   username: z.string().regex(/^[a-zA-Z0-9_.-]{1,48}$/),
   password: z.string().max(128),

@@ -1,7 +1,10 @@
 'use strict'
-const net = require('node:net')
-function createAddress({ services = [], reservedPorts = [] } = {}) {
-  function allowed(raw) {
+const net: typeof import('node:net') = require('node:net')
+function createAddress({
+  services = [],
+  reservedPorts = [],
+}: { services?: { port: number; host: string }[]; reservedPorts?: number[] } = {}) {
+  function allowed(raw: string) {
     try {
       const u = new URL(raw)
       if (!['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol) || u.username || u.password)
@@ -13,7 +16,7 @@ function createAddress({ services = [], reservedPorts = [] } = {}) {
       return false
     }
   }
-  function address(value, engine = 'home') {
+  function address(value: unknown, engine = 'home') {
     let s = String(value || '')
       .trim()
       .slice(0, 8192)
@@ -49,4 +52,6 @@ function createAddress({ services = [], reservedPorts = [] } = {}) {
   }
   return { allowed, address }
 }
-module.exports = { createAddress }
+const api = { createAddress }
+export type API = typeof api
+module.exports = api

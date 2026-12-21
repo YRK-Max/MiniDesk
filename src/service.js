@@ -1,8 +1,10 @@
+const { connection: reportConnection } = require('./connection.cts')
+const { readMessage } = require('./channel.cts')
 const http = require('node:http')
 const { WebSocketServer } = require('ws')
-const { createAuth } = require('./auth')
-const { createSource } = require('./security/source')
-const { bucket } = require('./security/limits')
+const { createAuth } = require('./auth.cts')
+const { createSource } = require('./security/source.cts')
+const { bucket } = require('./security/limits.cts')
 const { serve } = require('./assets')
 const { createMetrics } = require('./metrics.cts')
 const { stream } = require('./browser/frames.cts')
@@ -27,15 +29,7 @@ function createService({
   const auth = createAuth({
     ...security,
     connection(session) {
-      const clients = [...ws.clients].filter((c) => c.session === session && c.readyState === 1)
-      const view = clients.find((c) => c.previewReady)
-      const { fps, kbps, ackMs } = metrics.snapshot([], false, false)
-      return {
-        mode: session.edge?.mode ?? (secure ? 'proxy' : 'local'),
-        verified: session.edge ? session.edge.source.verified() : secure ? source.verified() : null,
-        terminal: clients.some((c) => c.route === '/desk/term'),
-        preview: view ? { fps, kbps, ackMs, profile: view.profile() } : null,
-      }
+      return reportConnection(session, ws.clients, secure ? source.verified() : null)
     },
     readMetrics: (long) => metrics.snapshot(ws.clients, long),
     localPort: url.port,
@@ -130,7 +124,7 @@ function createService({
       if (socket.readyState !== 1) return
       let m
       try {
-        m = JSON.parse(raw)
+        m = readMessage(raw)
       } catch {
         return socket.close(1008)
       }
@@ -138,8 +132,7 @@ function createService({
       socket.off('message', startBrowser)
       const frames = stream(socket, metrics, m.protocol === 2)
       frames.setQuality(m.quality)
-      socket.profile = frames.quality
-      socket.previewReady = true
+      socket.preview = frames.preview
       socket.send(serviceList())
       startChannel(
         socket,
@@ -199,8 +192,7 @@ function createService({
       if (!handlers.get(client.route)) {
         client.removeAllListeners('message')
         client.close(4004)
-      } else if (changed && client.previewReady && client.readyState === 1)
-        client.send(serviceList())
+      } else if (changed && client.preview && client.readyState === 1) client.send(serviceList())
     }
     if (browser && !modules.browser) {
       shutdown = Promise.all([
@@ -214,6 +206,7 @@ function createService({
   let ticks = 0
   const timer = setInterval(() => {
     metrics.sample()
+    for (const client of ws.clients) client.preview?.sample()
     auth.expire()
     if (++ticks % 10) return
     for (const s of ws.clients) {

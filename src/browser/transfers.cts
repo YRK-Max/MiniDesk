@@ -1,17 +1,33 @@
-const fs = require('node:fs'),
-  path = require('node:path')
+import type { Page, Download, FileChooser } from 'playwright-core'
+type Options = {
+  socket: { bufferedAmount: number }
+  alive: () => boolean
+  send: (type: string, data: Record<string, unknown>) => void
+  warn: (text: string) => void
+  getPage: () => Page | null | undefined
+}
+type Transfer = {
+  type: 'file' | 'save'
+  id: unknown
+  data?: unknown
+  last?: unknown
+  mime?: unknown
+  name?: unknown
+}
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path')
 const MAX = 20 * 1024 * 1024
-function createTransfers({ socket, alive, send, warn, getPage }) {
-  let chooser,
-    upload,
-    download,
+function createTransfers({ socket, alive, send, warn, getPage }: Options) {
+  let chooser: { f: FileChooser; id: number; page: Page | null | undefined } | null = null,
+    upload: { name: string; parts: Buffer[]; size: number } | null = null,
+    download: { id: number; d: Download; filename?: string } | null = null,
     sequence = 0
-  function pick(f) {
+  function pick(f: FileChooser) {
     chooser = { f, id: ++sequence, page: getPage() }
     upload = null
     send('choose', { id: sequence })
   }
-  async function offer(d) {
+  async function offer(d: Download) {
     const id = ++sequence
     if (download) download.d.delete().catch(() => {})
     download = { id, d }
@@ -23,15 +39,21 @@ function createTransfers({ socket, alive, send, warn, getPage }) {
         await d.delete()
         return warn('文件超过 20 MB，已取消传输')
       }
-      Object.assign(download, { filename, size: stat.size })
+      download.filename = filename
       send('download', { id, name: d.suggestedFilename(), size: stat.size })
     } catch {
       if (alive()) warn('下载未完成')
     }
   }
 
-  async function handle(m, p) {
-    if (m.type === 'file' && chooser?.id === m.id && chooser.page === p) {
+  async function handle(m: Transfer, p: Page) {
+    if (
+      m.type === 'file' &&
+      chooser &&
+      chooser.id === m.id &&
+      typeof m.data === 'string' &&
+      chooser.page === p
+    ) {
       if (!upload)
         upload = { name: path.basename(String(m.name)).slice(0, 180), parts: [], size: 0 }
       const buf = Buffer.from(m.data, 'base64')
@@ -57,20 +79,20 @@ function createTransfers({ socket, alive, send, warn, getPage }) {
         )
         warn('已选择文件')
       }
-    } else if (m.type === 'save' && download?.id === m.id && download.filename) {
-      const item = download
+    } else if (m.type === 'save' && download && download.id === m.id && download.filename) {
+      const { filename, d } = download
       download = null
       try {
-        const stream = fs.createReadStream(item.filename, { highWaterMark: 49152 })
+        const stream = fs.createReadStream(filename, { highWaterMark: 49152 })
         for await (const chunk of stream) {
           if (!alive()) break
           send('chunk', { data: chunk.toString('base64') })
           while (alive() && socket.bufferedAmount > 524288)
             await new Promise((r) => setTimeout(r, 20))
         }
-        send('saved', { name: item.d.suggestedFilename() })
+        send('saved', { name: d.suggestedFilename() })
       } finally {
-        item.d.delete().catch(() => {})
+        d.delete().catch(() => {})
       }
     }
   }
@@ -81,4 +103,6 @@ function createTransfers({ socket, alive, send, warn, getPage }) {
   }
   return { pick, offer, handle, close }
 }
-module.exports = { createTransfers }
+const api = { createTransfers }
+export type API = typeof api
+module.exports = api

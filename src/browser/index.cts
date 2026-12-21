@@ -1,13 +1,35 @@
-const { redact, displayUrl } = require('../security/redact')
-const fs = require('node:fs'),
-  path = require('node:path')
-const { startChrome } = require('./chrome-process')
-const { createAddress } = require('./address')
-const { createCapture } = require('./capture')
-const { createTransfers } = require('./transfers')
-const { createInput } = require('./input')
-const clamp = (n, a, b) => Math.max(a, Math.min(b, Math.round(Number(n) || 0)))
-function size(m) {
+import type { BrowserContext, Page, Dialog, FileChooser, Download } from 'playwright-core'
+import type { FrameStream } from './frames.cts'
+import type { Channel as BrowserSocket, Message } from '../channel.cts'
+const { readMessage }: import('../channel.cts').API = require('../channel.cts')
+type Viewport = { width?: unknown; height?: unknown }
+type BrowserRequest = Message & Viewport
+type Owner = {
+  socket: BrowserSocket
+  select: (page: Page) => Promise<void>
+  metadata: () => Promise<void>
+  blank: () => void
+  warn: (message: string) => void
+  dialog: (d: Dialog) => void
+  upload: (f: FileChooser) => void
+  download: (d: Download) => Promise<void>
+}
+type Options = Parameters<typeof startChrome>[1] &
+  Parameters<typeof createAddress>[0] & { previousShutdown?: Promise<void> }
+const {
+  redact,
+  displayUrl,
+}: import('../security/redact.cts').API = require('../security/redact.cts')
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path')
+const { startChrome }: import('./chrome-process.cts').API = require('./chrome-process.cts')
+const { createAddress }: import('./address.cts').API = require('./address.cts')
+const { createCapture }: import('./capture.cts').API = require('./capture.cts')
+const { createTransfers }: import('./transfers.cts').API = require('./transfers.cts')
+const { createInput }: import('./input.cts').API = require('./input.cts')
+const clamp = (n: unknown, a: number, b: number) =>
+  Math.max(a, Math.min(b, Math.round(Number(n) || 0)))
+function size(m: Viewport) {
   const w = clamp(m.width, 1, 16384),
     h = clamp(m.height, 1, 16384)
   const scale = Math.min(1, 1920 / w, 1200 / h)
@@ -15,23 +37,23 @@ function size(m) {
 }
 
 // The profile and tabs survive WebSocket reconnects. Only one client owns input.
-function createBrowser(profile, options) {
+function createBrowser(profile: string, options: Options) {
   const { address, allowed } = createAddress(options)
-  let desktop,
-    context,
-    launching,
-    owner,
-    current,
+  let desktop: Awaited<ReturnType<typeof startChrome>> | null = null,
+    context: BrowserContext | null = null,
+    launching: Promise<BrowserContext> | null = null,
+    owner: Owner | null = null,
+    current: Page | null | undefined,
     next = 0
-  const tabs = new Map()
+  const tabs = new Map<Page, number>()
   const snapshot = path.join(profile, 'minidesk-tabs.json')
   let closing = false,
-    saveTimer
+    saveTimer: NodeJS.Timeout | undefined
   function saveTabs() {
     if (!context || closing) return
     const pages = [...tabs.keys()]
     const state = {
-      active: pages.indexOf(current),
+      active: current ? pages.indexOf(current) : -1,
       urls: pages.map((p) => {
         const url = p.url()
         return /^https?:/.test(url) && url.length <= 8192 && displayUrl(url) === url ? url : ''
@@ -49,8 +71,8 @@ function createBrowser(profile, options) {
     clearTimeout(saveTimer)
     saveTimer = setTimeout(saveTabs, 250)
   }
-  async function restore(ctx) {
-    let state
+  async function restore(ctx: BrowserContext) {
+    let state: { urls?: unknown; active?: unknown } | null
     try {
       state = JSON.parse(fs.readFileSync(snapshot, 'utf8'))
     } catch {
@@ -60,7 +82,7 @@ function createBrowser(profile, options) {
     const urls = state.urls.slice(0, 24)
     while (ctx.pages().length < urls.length) await ctx.newPage()
     const pages = ctx.pages()
-    current = pages[state.active] || pages[0]
+    current = (typeof state.active === 'number' && pages[state.active]) || pages[0]
     for (const [i, url] of urls.entries()) {
       if (
         typeof url === 'string' &&
@@ -72,7 +94,7 @@ function createBrowser(profile, options) {
     }
   }
 
-  function register(p) {
+  function register(p: Page) {
     if (tabs.has(p)) return
     if (tabs.size >= 24) {
       p.close().catch(() => {})
@@ -117,7 +139,7 @@ function createBrowser(profile, options) {
     const session = await startChrome(profile, options)
     const { ctx, port } = session
     desktop = session
-    function permitted(url) {
+    function permitted(url: string) {
       try {
         return Number(new URL(url).port) !== port && allowed(url)
       } catch {
@@ -183,19 +205,19 @@ function createBrowser(profile, options) {
       closing = false
     }
   }
-  function attach(socket, initial, frames) {
+  function attach(socket: BrowserSocket, initial: Viewport, frames: FrameStream) {
     if (owner) owner.socket.close(4003)
     let viewport = size(initial),
       meta = '',
       busy = false,
       queue = Promise.resolve(),
-      pendingDialog
+      pendingDialog: Dialog | null = null
 
     const alive = () => owner === client && socket.readyState === 1
-    function send(type, data = {}) {
+    function send(type: string, data: object = {}) {
       if (alive()) socket.send(JSON.stringify({ type, ...data }))
     }
-    function warn(text) {
+    function warn(text: string) {
       send('notice', { text })
     }
     async function metadata() {
@@ -209,7 +231,11 @@ function createBrowser(profile, options) {
             title: redact(await p.title().catch(() => '')).slice(0, 100),
           }))
         )
-        const state = JSON.stringify({ type: 'tabs', active: tabs.get(current), list })
+        const state = JSON.stringify({
+          type: 'tabs',
+          active: current ? tabs.get(current) : undefined,
+          list,
+        })
         if (state !== meta && alive()) {
           meta = state
           socket.send(state)
@@ -222,8 +248,8 @@ function createBrowser(profile, options) {
     const capture = createCapture({ frames, alive, warn })
     const input = createInput({ frames, capture, warn, send })
     const transfers = createTransfers({ socket, alive, send, warn, getPage: () => current })
-    async function select(p) {
-      if (!alive() || !tabs.has(p)) return
+    async function select(p: Page) {
+      if (!alive() || !context || !tabs.has(p)) return
       input.release(current)
       current = p
       metadata()
@@ -233,7 +259,7 @@ function createBrowser(profile, options) {
     function blank() {
       context?.newPage().catch(() => warn('无法新建标签页'))
     }
-    function dialog(d) {
+    function dialog(d: Dialog) {
       pendingDialog = d
       send('dialog', {
         kind: d.type(),
@@ -262,8 +288,8 @@ function createBrowser(profile, options) {
       pendingDialog?.dismiss().catch(() => {})
       transfers.close()
     })
-    async function handle(m) {
-      if (!alive()) return
+    async function handle(m: BrowserRequest) {
+      if (!alive() || !context) return
       if (m.type === 'dialogReply') {
         const d = pendingDialog
         pendingDialog = null
@@ -283,7 +309,12 @@ function createBrowser(profile, options) {
       }
       if (m.type === 'newTab') {
         if (!m.value) return blank()
-        if (allowed(m.value) && Number(new URL(m.value).port) !== desktop?.port && tabs.size < 24) {
+        if (
+          typeof m.value === 'string' &&
+          allowed(m.value) &&
+          Number(new URL(m.value).port) !== desktop?.port &&
+          tabs.size < 24
+        ) {
           const tab = await context.newPage()
           tab.goto(m.value, { waitUntil: 'commit' }).catch(() => warn('无法打开链接'))
         }
@@ -305,16 +336,20 @@ function createBrowser(profile, options) {
       const p = current
       if (!p || p.isClosed()) return
       if (m.type === 'go') {
-        const url = address(m.value, m.engine)
+        const url = address(m.value, m.engine === 'bing' ? 'bing' : 'home')
         if (!url || !allowed(url) || Number(new URL(url).port) === desktop?.port)
           return warn('请输入有效网址或端口，工作台内部端口不可用')
         p.goto(url, { waitUntil: 'commit', timeout: 30000 }).catch((e) => {
           if (current === p && !e.message.includes('ERR_ABORTED'))
             warn('打开失败：' + (e.message.match(/ERR_[A-Z_]+/)?.[0] || '请检查地址和网络'))
         })
-      } else if (['goBack', 'goForward', 'reload'].includes(m.type)) {
+      } else if (m.type === 'goBack' || m.type === 'goForward' || m.type === 'reload') {
         p[m.type]({ waitUntil: 'commit', timeout: 25000 }).catch(() => warn('导航未完成'))
-      } else if (m.type === 'file' || m.type === 'save') await transfers.handle(m, p)
+      } else if (m.type === 'file' || m.type === 'save')
+        await transfers.handle(
+          { type: m.type, id: m.id, data: m.data, name: m.name, mime: m.mime, last: m.last },
+          p
+        )
       else await input.handle(m, p)
     }
     queue = ensure()
@@ -328,19 +363,21 @@ function createBrowser(profile, options) {
       })
     socket.on('message', (raw) => {
       if (socket.readyState !== 1) return
-      let m
+      let m: BrowserRequest | null
       try {
-        m = JSON.parse(raw)
+        m = readMessage(raw)
       } catch {
         return socket.close(1008)
       }
-      if (!m || typeof m.type !== 'string') return
+      if (!m) return
       if (m.type === 'quality') return frames.setQuality(m.mode)
-      if (m.type === 'ack') return frames.ack(m.id)
+      if (m.type === 'ack') return typeof m.id === 'number' && frames.ack(m.id)
       queue = queue.then(() => handle(m)).catch(() => warn('该操作未完成，请重试'))
     })
   }
 
   return { attach, shutdown }
 }
-module.exports = { createBrowser, size }
+const api = { createBrowser, size }
+export type API = typeof api
+module.exports = api

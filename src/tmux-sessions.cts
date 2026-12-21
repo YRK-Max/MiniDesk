@@ -1,16 +1,33 @@
-const run = require('node:util').promisify(require('node:child_process').execFile)
-const { bucket } = require('./security/limits')
-const valid = (name) => typeof name === 'string' && /^[\p{L}\p{N}_-]{1,32}$/u.test(name)
-const prefix = (base) => base + '--desk--'
-function attach(base, name) {
+import type { IPty } from 'node-pty'
+import type { TerminalSocket, Backend } from './terminal.cts'
+export type SessionRequest = { type: 'sessions'; op: unknown; id?: unknown; name?: unknown }
+type SessionReply = {
+  type: 'sessions'
+  op?: 'create' | 'rename' | 'switch' | 'list'
+  current?: string
+  items?: { id: string; name: string }[]
+  error?: string
+}
+const { promisify }: typeof import('node:util') = require('node:util')
+const { execFile }: typeof import('node:child_process') = require('node:child_process')
+const run = promisify(execFile)
+const { bucket }: import('./security/limits.cts').API = require('./security/limits.cts')
+const valid = (name: unknown): name is string =>
+  typeof name === 'string' && /^[\p{L}\p{N}_-]{1,32}$/u.test(name)
+const prefix = (base: string) => base + '--desk--'
+function attach(base: string, name: unknown) {
   return valid(name)
     ? ['attach-session', '-t', '=' + prefix(base) + name]
     : ['new-session', '-A', '-s', base]
 }
 // Only the primary session and its named children belong to this workspace.
-function sessions(ws, pty, { executable, socket, session: base }) {
+function sessions(
+  ws: TerminalSocket,
+  pty: Pick<IPty, 'pid'>,
+  { executable, socket, session: base }: Backend
+) {
   const allow = bucket(2, 5)
-  const invoke = async (...args) =>
+  const invoke = async (...args: string[]) =>
     (
       await run(executable, ['-L', socket, ...args], { timeout: 2500, maxBuffer: 65536 })
     ).stdout.trimEnd()
@@ -35,10 +52,10 @@ function sessions(ws, pty, { executable, socket, session: base }) {
     return { tty, id }
   }
   let busy = false
-  return async (msg) => {
+  return async (msg: SessionRequest) => {
     if (busy || ws.readyState !== 1) return
     busy = true
-    const reply = { type: 'sessions' }
+    const reply: SessionReply = { type: 'sessions' }
     try {
       if (!allow()) throw Error()
       let items = await list()
@@ -74,4 +91,6 @@ function sessions(ws, pty, { executable, socket, session: base }) {
     }
   }
 }
-module.exports = { sessions, attach }
+const api = { sessions, attach }
+export type API = typeof api
+module.exports = api

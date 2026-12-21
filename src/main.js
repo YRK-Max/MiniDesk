@@ -1,8 +1,8 @@
 const { paths, load, tools } = require('./config')
 const { createService } = require('./service')
-const { createBrowser } = require('./browser')
-const { terminal } = require('./terminal')
-const { openStore } = require('./security/store')
+const { createBrowser } = require('./browser/index.cts')
+const { terminal } = require('./terminal.cts')
+const { openStore } = require('./security/store.cts')
 
 async function main(target = paths(), { trial = false, onReady } = {}) {
   process.umask(0o077)

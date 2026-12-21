@@ -1,9 +1,9 @@
 const { randomBytes } = require('node:crypto')
-const { body, respond } = require('../http')
+const { body, respond } = require('../http.cts')
 const { inspect, reject } = require('./access')
 const { list, prepare } = require('./listing')
 const { download } = require('./download')
-const { bucket } = require('../security/limits')
+const { bucket } = require('../security/limits.cts')
 
 function createFiles(auth, roots) {
   const active = new Map()

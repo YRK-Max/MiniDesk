@@ -1,6 +1,6 @@
-const fs = require('node:fs')
-const path = require('node:path')
-const { DatabaseSync } = require('node:sqlite')
+const fs: typeof import('node:fs') = require('node:fs')
+const path: typeof import('node:path') = require('node:path')
+const { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite')
 
 function openStore(file = ':memory:') {
   if (file !== ':memory:') {
@@ -18,7 +18,7 @@ function openStore(file = ':memory:') {
  CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, at INTEGER, action TEXT, source TEXT, device TEXT);
  CREATE TABLE IF NOT EXISTS failures(source TEXT PRIMARY KEY, count INTEGER, last INTEGER, until INTEGER);
  `)
-  function audit(action, { source, device }) {
+  function audit(action: string, { source, device }: { source: string; device: string }) {
     const now = Date.now()
     db.prepare('INSERT INTO events(at,action,source,device) VALUES(?,?,?,?)').run(
       now,
@@ -32,4 +32,6 @@ function openStore(file = ':memory:') {
   }
   return { db, audit }
 }
-module.exports = { openStore }
+const api = { openStore }
+export type API = typeof api
+module.exports = api

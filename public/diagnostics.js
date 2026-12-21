@@ -1,4 +1,6 @@
 import { $ } from './shared.js'
+/** @typedef {import('../src/connection.cts').ConnectionReport} Report */
+/** @type {Record<Report['mode'],string>} */
 const modes = {
   local: '本机直连',
   ssh: 'ECS / SSH',
@@ -6,11 +8,18 @@ const modes = {
   proxy: '反向代理',
   cloudflare: 'Cloudflare Tunnel',
 }
+/** @param {(ms:number)=>void} latency @param {()=>void} expired */
 export function bindDiagnostics(latency, expired) {
-  const panel = $('diagnosis'),
+  const dialog = $('diagnosis'),
     rows = $('networkRows'),
     status = $('networkHealth')
-  let timer, request
+  if (!(dialog instanceof HTMLDialogElement)) throw Error('Missing diagnosis dialog')
+  const panel = dialog
+  /** @type {ReturnType<typeof setTimeout>|undefined} */
+  let timer
+  /** @type {AbortController|null} */
+  let request = null
+  /** @param {string} key @param {string} value */
   const show = (key, value) => {
     const term = document.createElement('dt'),
       data = document.createElement('dd')
@@ -41,6 +50,7 @@ export function bindDiagnostics(latency, expired) {
         return
       }
       if (!r.ok) throw Error()
+      /** @type {Report} */
       const s = await r.json()
       if (request !== controller) return
       const ms = Math.round(performance.now() - start)

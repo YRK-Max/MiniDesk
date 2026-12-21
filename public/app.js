@@ -80,7 +80,6 @@ function begin({ remaining, workspace }) {
   $('manageFolders').hidden = !workspace.settings
   current = workspace
   start(workspace)
-  if (!document.hidden) void validate()
   cover(document.hidden)
 }
 // Only actual input extends a session. Server output, tab focus and pings do not.
@@ -140,8 +139,10 @@ $('login').onsubmit = async (e) => {
     submit.disabled = false
   }
 }
+const checkStarted = performance.now()
 post('check')
   .then(async (r) => {
+    if (r.ok || r.status === 403) latency(performance.now() - checkStarted)
     if (r.headers.get('X-MiniDesk-Trial') === '1') {
       document.title = 'MiniDesk · 本机试用'
       $('login').querySelector('h2').textContent = '登录试用工作台'
