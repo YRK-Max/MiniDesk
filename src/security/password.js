@@ -10,11 +10,7 @@ const digest = (password, salt) =>
     memory: 65536,
     passes: 3,
   })
-function validPassword(value) {
-  return (
-    typeof value === 'string' && value.length >= 15 && value.length <= 128 && value === value.trim()
-  )
-}
+const { validPassword, passwordHint } = require('./password-policy.mjs')
 function readAccount(db) {
   return db.prepare('SELECT * FROM account WHERE id=1').get()
 }
@@ -41,7 +37,7 @@ function credentials(db) {
     return crypto.timingSafeEqual(hash, account.digest) && name === account.username && current()
   }
   async function change(password) {
-    if (!validPassword(password)) throw Error('新密码必须为 15–128 个字符，首尾不能包含空格')
+    if (!validPassword(password)) throw Error(passwordHint)
     const salt = crypto.randomBytes(16),
       hash = await digest(password, salt)
     const updated = Math.max(Date.now(), account.updated + 1)
@@ -53,4 +49,4 @@ function credentials(db) {
   }
   return { username: account.username, verify, change, current }
 }
-module.exports = { credentials, initialize, readAccount, validPassword }
+module.exports = { credentials, initialize, readAccount, validPassword, passwordHint }

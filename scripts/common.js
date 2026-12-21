@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const net = require('node:net')
-const { validPassword } = require('../src/security/password')
+const { validPassword, passwordHint } = require('../src/security/password')
 function run(fn) {
   process.umask(0o077)
   Promise.resolve()
@@ -17,15 +17,14 @@ async function newPassword(stdin) {
   if (stdin) {
     if (process.stdin.isTTY) throw Error('请通过管道提供密码，或移除 --password-stdin')
     const value = fs.readFileSync(0, 'utf8').replace(/\r?\n$/, '')
-    if (!validPassword(value) || /[\n\r]/.test(value))
-      throw Error('需要单行密码，长度 15–128，首尾不能含空格')
+    if (!validPassword(value)) throw Error(passwordHint)
     return value
   }
   const { password } = require('@inquirer/prompts')
   const first = await password({
-    message: '密码（15–128 字符）',
+    message: passwordHint,
     mask: '*',
-    validate: (v) => validPassword(v) || '长度 15–128，首尾不能含空格',
+    validate: (v) => validPassword(v) || passwordHint,
   })
   await password({
     message: '再次输入密码',

@@ -55,7 +55,7 @@ async function free() {
 }
 test('local password protects the ingress, cookies and controls stay isolated', async (t) => {
   const dir = temp(t),
-    password = 'demo-password-test',
+    password = 'demo-password-testA1!',
     account = { username: 'tester', password }
   const port = await free(),
     origin = 'http://127.0.0.1:' + port

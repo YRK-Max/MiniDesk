@@ -1,3 +1,4 @@
+import { validPassword, passwordHint } from './password-policy.mjs'
 const byId = (id) => document.getElementById(id)
 const key = 'minidesk.setup'
 let token = location.hash.slice(1)
@@ -77,8 +78,12 @@ wizard.onsubmit = async (e) => {
   for (const input of byId(second ? 'features' : 'account').querySelectorAll('input'))
     if (!input.reportValidity()) return
   const password = byId('secret').value
-  if (password !== byId('repeat').value || password.trim() !== password || password.length < 15) {
-    notice.textContent = '请使用相同的密码，至少 15 个字符，首尾不能有空格。'
+  if (!validPassword(password)) {
+    notice.textContent = passwordHint
+    return
+  }
+  if (password !== byId('repeat').value) {
+    notice.textContent = '两次输入的密码不一致。'
     return
   }
   if (!second) return step(true)

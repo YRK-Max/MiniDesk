@@ -20,6 +20,7 @@ for (const part of fs.readdirSync(path.join(root, noto, 'files'))) {
   if (/^noto-sans-sc-[a-z0-9-]+-wght-normal\.woff2$/.test(part))
     files.set('/desk/noto/files/' + part, noto + '/files/' + part)
 }
+files.set('/desk/password-policy.mjs', 'src/security/password-policy.mjs')
 files.set('/desk/', 'public/index.html')
 files.set('/desk/xterm.js', 'node_modules/@xterm/xterm/lib/xterm.js')
 files.set(
@@ -29,6 +30,7 @@ files.set(
 files.set('/desk/fit.js', 'node_modules/@xterm/addon-fit/lib/addon-fit.js')
 files.set('/desk/xterm.css', 'node_modules/@xterm/xterm/css/xterm.css')
 const contentTypes = {
+  '.mjs': 'text/javascript',
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.html': 'text/html',

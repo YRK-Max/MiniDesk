@@ -1,5 +1,5 @@
 const crypto = require('node:crypto')
-const { credentials } = require('./security/password')
+const { credentials, validPassword, passwordHint } = require('./security/password')
 const { createLimits, bucket } = require('./security/limits')
 
 const { body, respond } = require('./http')
@@ -145,14 +145,8 @@ function createAuth({
         audit('文件访问已验证', s)
       } else if (action === 'password') {
         const next = data.next
-        if (
-          typeof next !== 'string' ||
-          next.length < 15 ||
-          next.length > 128 ||
-          next !== next.trim() ||
-          next === data.password
-        )
-          return respond(res, 400)
+        if (!validPassword(next)) return respond(res, 422, { error: passwordHint })
+        if (next === data.password) return respond(res, 422, { error: '新密码不能与旧密码相同。' })
         await password.change(next)
         audit('密码已修改', client)
         for (const other of sessions.values()) revoke(other, '密码已修改，已下线')

@@ -10,9 +10,10 @@ const { serve } = require('../src/assets')
 const { install } = require('../src/install')
 const { checkPort, run } = require('./common')
 const { terminalName, windows } = require('../src/platform')
+const { validPassword, passwordHint } = require('../src/security/password')
 const payload = z.strictObject({
   username: z.string().regex(/^[a-zA-Z0-9_.-]{1,48}$/),
-  password: z.string().min(15).max(128),
+  password: z.string().max(128),
   deviceName: z.string(),
   port: z.number(),
   terminal: z.boolean(),
@@ -58,7 +59,9 @@ async function wizard(target = paths(), options = {}) {
         return res.end(fs.readFileSync(path.join(root, 'public', 'setup.html')))
       }
       if (
-        /^\/desk\/(setup\.js|setup\.css|styles\.css|fonts\/geist-)/.test(req.url) &&
+        /^\/desk\/(setup\.js|password-policy\.mjs|setup\.css|styles\.css|fonts\/geist-)/.test(
+          req.url
+        ) &&
         serve(req.url, res)
       )
         return
@@ -90,6 +93,7 @@ async function wizard(target = paths(), options = {}) {
       if (!input.success) return respond(res, 400, { error: '请检查用户名、密码与端口。' })
       const d = input.data,
         c = structuredClone(defaults)
+      if (!validPassword(d.password)) return respond(res, 400, { error: passwordHint })
       c.deviceName = d.deviceName.trim()
       c.server.port = d.port
       c.terminal.enabled = d.terminal

@@ -38,7 +38,7 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'md-web-'))
   const target = paths(path.join(base, 'state'))
   const env = { ...process.env, MINIDESK_HOME: target.dir }
-  const secret = randomBytes(24).toString('hex')
+  const secret = 'Aa1!' + randomBytes(24).toString('hex')
   const probe = net.createServer().listen(0, '127.0.0.1')
   await once(probe, 'listening')
   const port = String(probe.address().port)
@@ -79,6 +79,9 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   await page.waitForSelector('#next:enabled')
   await shot('setup', '#wizard')
   await page.fill('#user', 'demo')
+  for (const f of ['secret', 'repeat']) await page.fill('#' + f, 'NoSymbol01')
+  await page.click('#next')
+  assert.match(await page.textContent('#notice'), /特殊字符/)
   for (const f of ['secret', 'repeat']) await page.fill('#' + f, secret)
   await page.click('#next')
   await page.waitForSelector('#features')
@@ -108,6 +111,7 @@ test('browser bootstrap, authenticated settings and restart', { timeout: 75000 }
   }
   await signIn()
   await page.click('#security')
+  assert.equal(await page.locator('#fontCredit').count(), 0)
   await page.click('#remoteTab')
   await page.fill('#remoteOrigin', 'https://desk.example.org')
   await page.fill('#relayHost', 'relay.example.org')
@@ -309,7 +313,7 @@ test(
     const normal = path.join(home, 'normal')
     const env = { ...process.env, HOME: home, USERPROFILE: home, MINIDESK_HOME: normal }
     const target = paths(path.join(home, '.minidesk-trial'))
-    const secret = randomBytes(22).toString('hex')
+    const secret = 'Aa1!' + randomBytes(22).toString('hex')
     const script = 'scripts/trial.js'
     let server = start(script, env, /http:\/\/127\.0\.0\.1:\d+\/#\w+/)
     let client

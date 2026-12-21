@@ -12,7 +12,7 @@ test('origin, login, single sign-on and logout', async (t) => {
     },
     async shutdown() {},
   }
-  const app = createService({ origin, security: await fixture('demo-password-test'), browser })
+  const app = createService({ origin, security: await fixture('demo-password-testA1!'), browser })
   app.server.listen(29577, '127.0.0.1')
   await once(app.server, 'listening')
   t.after(() => app.stop())
@@ -28,14 +28,14 @@ test('origin, login, single sign-on and logout', async (t) => {
     (
       await post(
         'login',
-        { username: 'tester', password: 'demo-password-test' },
+        { username: 'tester', password: 'demo-password-testA1!' },
         'http://invalid.test'
       )
     ).status,
     403
   )
   assert.equal(
-    (await post('login', { username: 'wrong', password: 'demo-password-test' })).status,
+    (await post('login', { username: 'wrong', password: 'demo-password-testA1!' })).status,
     403
   )
   await signIn()
@@ -60,7 +60,7 @@ test('origin, login, single sign-on and logout', async (t) => {
   assert.equal(JSON.parse(messages[0]).type, 'services')
   const closed = once(ws, 'close')
   const first = cookie
-  async function signIn(password = 'demo-password-test') {
+  async function signIn(password = 'demo-password-testA1!') {
     cookie = ''
     const r = await post('login', { username: 'tester', password })
     assert.equal(r.status, 200)
@@ -75,10 +75,10 @@ test('origin, login, single sign-on and logout', async (t) => {
   cookie = third
   const info = await (await post('security')).json()
   assert.equal(info.devices.length, 2)
-  assert.ok(!JSON.stringify(info).includes('demo-password-test'))
+  assert.ok(!JSON.stringify(info).includes('demo-password-testA1!'))
   const id = info.devices.find((d) => !d.current).id
   assert.equal((await post('revoke', { id, password: 'wrong' })).status, 403)
-  assert.equal((await post('revoke', { id, password: 'demo-password-test' })).status, 204)
+  assert.equal((await post('revoke', { id, password: 'demo-password-testA1!' })).status, 204)
   cookie = second
   assert.equal((await post('check')).status, 403)
   cookie = third
@@ -89,7 +89,7 @@ test('idle sockets close even when checks and output continue', async (t) => {
   const origin = 'http://127.0.0.1:29578'
   const app = createService({
     origin,
-    security: { ...(await fixture('demo-password-test')), idleMs: 450 },
+    security: { ...(await fixture('demo-password-testA1!')), idleMs: 450 },
     browser: { async shutdown() {} },
     terminal(ws) {
       const timer = setInterval(() => {
@@ -104,7 +104,7 @@ test('idle sockets close even when checks and output continue', async (t) => {
   const r = await fetch(origin + '/desk/login', {
     method: 'POST',
     headers: { origin },
-    body: JSON.stringify({ username: 'tester', password: 'demo-password-test' }),
+    body: JSON.stringify({ username: 'tester', password: 'demo-password-testA1!' }),
   })
   const cookie = r.headers.get('set-cookie').split(';')[0]
   const ws = new WebSocket(origin.replace('http', 'ws') + '/desk/term', {

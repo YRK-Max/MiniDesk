@@ -28,7 +28,7 @@ const { range } = require('../src/files/download')
 const { prepare } = require('../src/files/listing')
 const port = 29579,
   origin = 'http://127.0.0.1:' + port
-const password = 'fixture-only-password'
+const password = 'fixture-only-passwordA1!'
 function fileFixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-files-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))

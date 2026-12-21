@@ -1,3 +1,4 @@
+import { validPassword, passwordHint } from './password-policy.mjs'
 import { bindPreferences } from './preferences.js'
 import { $, post } from './shared.js'
 function time(value) {
@@ -102,14 +103,15 @@ export function bindSecurity(expired, applySettings) {
     const { action, data } = pending,
       button = form.querySelector('.primary')
     const next = $('newPassword').value
-    if (
-      action === 'password' &&
-      (next !== $('confirmPassword').value ||
-        next !== next.trim() ||
-        next === $('currentPassword').value)
-    ) {
-      $('actionError').textContent = '两次新密码需一致，不能与旧密码相同或首尾含空格。'
-      return
+    if (action === 'password') {
+      if (!validPassword(next)) {
+        $('actionError').textContent = passwordHint
+        return
+      }
+      if (next !== $('confirmPassword').value || next === $('currentPassword').value) {
+        $('actionError').textContent = '两次新密码需一致，且不能与旧密码相同。'
+        return
+      }
     }
     button.disabled = true
     try {
@@ -152,5 +154,5 @@ export function bindSecurity(expired, applySettings) {
   $('revokeOthers').onclick = () =>
     request('revoke', { id: 'others' }, '注销其他设备', '当前登录将保留。')
   $('changePassword').onclick = () =>
-    request('password', {}, '修改密码', '请使用 15–128 个字符。修改后所有设备均需重新登录。')
+    request('password', {}, '修改密码', passwordHint + '修改后所有设备均需重新登录。')
 }

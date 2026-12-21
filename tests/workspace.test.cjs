@@ -6,7 +6,7 @@ const { createService } = require('../src/service')
 
 test('Shift input and terminal geometry on desktop and narrow displays', async (t) => {
   const origin = 'http://127.0.0.1:29584',
-    password = 'temporary-password',
+    password = 'temporary-passwordA1!',
     keys = []
   const app = createService({
     origin,

@@ -12,7 +12,7 @@ test(
   { skip: process.platform === 'win32' },
   async (t) => {
     const origin = 'http://127.0.0.1:29583',
-      password = 'test-session-password'
+      password = 'test-session-passwordA1!'
     const lines = [
       '',
       'ABC',

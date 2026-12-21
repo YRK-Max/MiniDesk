@@ -84,7 +84,7 @@ async function run() {
       stdio: ['pipe', 'inherit', 'inherit'],
     })
   const agent = (action) => cli(['scripts/agent.js', action])
-  const password = randomBytes(20).toString('hex')
+  const password = 'Aa1!' + randomBytes(20).toString('hex')
   let child,
     installing = false
   try {

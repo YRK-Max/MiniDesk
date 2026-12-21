@@ -6,12 +6,14 @@ const { rect } = require('../src/browser/frames')
 const { size } = require('../src/browser')
 const { serve } = require('../src/assets')
 test('production cookie and session lifecycle', async () => {
-  const auth = createAuth({ secure: true, ...(await fixture('example-password-test')) })
+  const auth = createAuth({ secure: true, ...(await fixture('example-password-testA1!')) })
   const req = {
     url: '/desk/login',
     headers: {},
     async *[Symbol.asyncIterator]() {
-      yield Buffer.from(JSON.stringify({ username: 'tester', password: 'example-password-test' }))
+      yield Buffer.from(
+        JSON.stringify({ username: 'tester', password: 'example-password-testA1!' })
+      )
     },
   }
   let cookie

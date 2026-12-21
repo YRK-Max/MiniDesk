@@ -13,17 +13,17 @@ test('account creation and password changes survive restart', async (t) => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const file = path.join(dir, 'security.sqlite')
   let { db } = openStore(file)
-  await initialize(db, 'tester', 'first-test-password')
-  await assert.rejects(initialize(db, 'tester', 'new-test-password'))
+  await initialize(db, 'tester', 'first-test-passwordA1!')
+  await assert.rejects(initialize(db, 'tester', 'new-test-passwordA1!'))
   let account = credentials(db)
-  assert.equal(await account.verify('other', 'first-test-password'), false)
-  assert.equal(await account.verify('tester', 'first-test-password'), true)
-  await account.change('new-test-password')
+  assert.equal(await account.verify('other', 'first-test-passwordA1!'), false)
+  assert.equal(await account.verify('tester', 'first-test-passwordA1!'), true)
+  await account.change('new-test-passwordA1!')
   db.close()
   ;({ db } = openStore(file))
   account = credentials(db)
-  assert.equal(await account.verify('tester', 'first-test-password'), false)
-  assert.equal(await account.verify('tester', 'new-test-password'), true)
+  assert.equal(await account.verify('tester', 'first-test-passwordA1!'), false)
+  assert.equal(await account.verify('tester', 'new-test-passwordA1!'), true)
   db.close()
 })
 test('progressive throttling persists and clears', () => {
@@ -50,4 +50,25 @@ test('mask known credentials without changing regular text', () => {
   )
   assert.equal(redact('password=abc Bearer xyz\r\n'), 'password=*** Bearer ***\r\n')
   assert.equal(redact('hello 你好'), 'hello 你好')
+})
+test('new passwords require ten characters and all four character classes', () => {
+  const { validPassword } = require('../src/security/password')
+  assert.ok(validPassword('Aa1234567!'))
+  assert.ok(validPassword('Abcdefgh1。'))
+  assert.ok(validPassword('Aa1!' + 'z'.repeat(124)))
+  for (const invalid of [
+    'Aa123456!',
+    'aa1234567!',
+    'AA1234567!',
+    'Aabcdefghi!',
+    'Aa12345678',
+    'Aa123456 7',
+    'Aa1234567中',
+    ' Aa1234567!',
+    'Aa1234567! ',
+    'Aa1234567\n!',
+    'Aa1!' + 'z'.repeat(125),
+    null,
+  ])
+    assert.equal(validPassword(invalid), false)
 })

@@ -45,7 +45,7 @@ test('clean setup, permissions, disabled modules and live local password reset',
       encoding: 'utf8',
       env: { ...process.env, MINIDESK_HOME: dir },
     })
-  const secret = () => randomBytes(24).toString('hex')
+  const secret = () => 'Aa1!' + randomBytes(24).toString('hex')
   const first = secret(),
     next = secret()
   const setup = () => run('setup', first, ['--username', 'tester', '--port', '29582'])

@@ -5,7 +5,7 @@ const { fixture, launchClient } = require('./helper.cjs')
 const { createService } = require('../src/service')
 test('JetBrainsMono NF and Noto Sans SC render the UI, Han and Nerd Font terminal cells after a slow load', async (t) => {
   const origin = 'http://127.0.0.1:29581',
-    password = 'temporary-password'
+    password = 'temporary-passwordA1!'
   const app = createService({
     origin,
     security: await fixture(password),

@@ -75,7 +75,6 @@ export function start(workspace) {
   }
   if (workspace.miSans) {
     document.fonts.add(new FontFace('MiSans', 'url(terminal-font.woff2)'))
-    $('fontCredit').textContent = '界面字体 · Geist　终端字体 · JetBrainsMono NF 与小米 MiSans'
   }
   const host = $('terminalViewport')
   // FitAddon measures its parent, so keep the padding outside this viewport.
