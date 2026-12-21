@@ -90,26 +90,6 @@
       次采样，静止时帧率可为零。动态画质会随连接情况调整。
     </small>
   </dialog>
-  <dialog id="sessionPanel" aria-labelledby="sessionTitle">
-    <div class="securityHead">
-      <h3 id="sessionTitle">终端会话</h3>
-      <button id="closeSessions">关闭</button>
-    </div>
-    <div id="sessionList"></div>
-    <form id="sessionForm">
-      <input
-        id="sessionName"
-        aria-label="会话名称"
-        maxlength="32"
-        required
-        autocomplete="off"
-        placeholder="会话名称"
-      />
-      <button class="primary" id="saveSession">创建并切换</button>
-      <button type="button" id="cancelRename">刷新</button>
-    </form>
-    <p id="sessionError" role="status"></p>
-  </dialog>
   <main hidden>
     <div id="terminal">
       <div id="terminalViewport"></div>
@@ -146,10 +126,10 @@
           <select
             id="engine"
             aria-label="搜索引擎"
-            title="仅用于关键词搜索，网址和端口始终在远程主机 上打开"
+            title="仅用于关键词搜索，网址和端口始终在远程主机上打开"
           >
             <option value="home">Google</option>
-            <option value="bing">家中 Bing</option>
+            <option value="bing">Bing</option>
           </select>
           <input
             aria-label="网址或搜索"
@@ -206,7 +186,6 @@
   <footer hidden>
     <div id="shortcuts" aria-label="终端快捷键" role="group">
       <div id="tmuxKeys">
-        <button id="manageSessions">会话</button>
         <span id="tmuxHint">
           <kbd>Ctrl+B</kbd>
           再按
@@ -242,10 +221,6 @@
         <span>
           <kbd>[</kbd>
           复制模式
-        </span>
-        <span>
-          <kbd>s</kbd>
-          切换会话
         </span>
         <span>
           <kbd>Shift+PgUp / PgDn</kbd>

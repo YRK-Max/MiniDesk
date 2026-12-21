@@ -1,10 +1,6 @@
 import type { IPty } from 'node-pty'
 import type { Channel } from './channel.cts'
 const { readMessage }: import('./channel.cts').API = require('./channel.cts')
-const {
-  sessions: createSessions,
-  attach,
-}: import('./tmux-sessions.cts').API = require('./tmux-sessions.cts')
 const { tmuxScroll }: import('./tmux-scroll.cts').API = require('./tmux-scroll.cts')
 export type Backend = { executable: string; socket: string; session: string }
 export type TerminalSocket = Channel & {
@@ -19,8 +15,7 @@ const clamp = (v: unknown, a: number, b: number) =>
   Math.max(a, Math.min(b, Math.floor(Number(v) || 0)))
 function terminal(c: TerminalSocket, backend: Backend) {
   let p: IPty | null = null,
-    scroll: ReturnType<typeof tmuxScroll> | undefined,
-    sessions: ReturnType<typeof createSessions> | undefined
+    scroll: ReturnType<typeof tmuxScroll> | undefined
   c.on('message', (raw) => {
     if (c.readyState !== 1) return
     try {
@@ -40,7 +35,9 @@ function terminal(c: TerminalSocket, backend: Backend) {
         delete env.TMUX_PANE
         p = pty.spawn(
           backend.executable,
-          windows ? ['-NoLogo'] : ['-L', backend.socket, ...attach(backend.session, m.resume)],
+          windows
+            ? ['-NoLogo']
+            : ['-L', backend.socket, 'new-session', '-A', '-s', backend.session],
           {
             cols,
             rows,
@@ -49,10 +46,7 @@ function terminal(c: TerminalSocket, backend: Backend) {
             name: 'xterm-256color',
           }
         )
-        if (!windows) {
-          scroll = tmuxScroll(c, p, backend)
-          sessions = createSessions(c, p, backend)
-        }
+        if (!windows) scroll = tmuxScroll(c, p, backend)
         p.onData((chunk) => {
           if (c.bufferedAmount > 4000000) c.terminate()
           else if (c.readyState === 1) c.send(redact(chunk))
@@ -61,9 +55,7 @@ function terminal(c: TerminalSocket, backend: Backend) {
           p = null
           c.close(4000)
         })
-      } else if (m.type === 'sessions')
-        void sessions?.({ type: m.type, op: m.op, id: m.id, name: m.name })
-      else if (m.type === 'scroll') scroll?.({ type: m.type, pane: m.pane, fraction: m.fraction })
+      } else if (m.type === 'scroll') scroll?.({ type: m.type, pane: m.pane, fraction: m.fraction })
       else if (m.type === 'input' && typeof m.text === 'string') p?.write(m.text)
     } catch {
       c.close(1011)

@@ -1,7 +1,6 @@
 import type { Timer } from './shared.js'
 import type { Workspace } from '../src/auth.cts'
 import type { PaneState } from '../src/tmux-scroll.cts'
-import type { SessionReply } from '../src/tmux-sessions.cts'
 declare const Terminal: typeof import('@xterm/xterm').Terminal
 declare const FitAddon: typeof import('@xterm/addon-fit')
 declare const UnicodeGraphemesAddon: typeof import('@xterm/addon-unicode-graphemes')
@@ -18,20 +17,7 @@ function note(text: string) {
   clearTimeout(notice)
   notice = setTimeout(() => ($('note').textContent = ''), 4500)
 }
-let activeSession = '',
-  sessions: ReturnType<typeof import('./sessions.js').bindSessions> | undefined
-const dimensions = () =>
-  send(conn, { type: 'resize', cols: t.cols, rows: t.rows, resume: activeSession })
-async function showSessions() {
-  try {
-    const { bindSessions } = await import('./sessions.js')
-    if (stopped || conn?.readyState !== 1) return note('请先连接终端')
-    sessions ??= bindSessions(t, (m) => send(conn, m))
-    sessions.open()
-  } catch {
-    note('会话管理加载失败，请刷新页面')
-  }
-}
+const dimensions = () => send(conn, { type: 'resize', cols: t.cols, rows: t.rows })
 let device: string,
   historyBar: ReturnType<typeof bindHistory> | undefined,
   reconnecting = false,
@@ -74,21 +60,13 @@ function connect() {
   conn.onmessage = (e) => {
     if (typeof e.data === 'string') t.write(e.data)
     else {
-      const message: SessionReply | PaneState = JSON.parse(new TextDecoder().decode(e.data))
-      if ('type' in message) {
-        if (message.items) {
-          activeSession = message.items.find((i) => i.id === message.current)?.name || ''
-          historyBar?.reset()
-          historyBar?.refresh()
-        }
-        sessions?.show(message)
-      } else historyBar?.update(message)
+      const state: PaneState = JSON.parse(new TextDecoder().decode(e.data))
+      historyBar?.update(state)
     }
   }
   conn.onclose = (e) => {
     clearTimeout(deadline)
     if (conn !== active) return
-    if ($('sessionPanel', 'dialog').open) $('sessionPanel', 'dialog').close()
     historyBar?.reset()
     if (stopped) return
     status.className = ''
@@ -97,7 +75,6 @@ function connect() {
       return location.reload()
     }
     if (e.code === 4000) {
-      activeSession = ''
       status.textContent = '终端连接已结束，点击重连'
       status.onclick = () => {
         status.onclick = null
@@ -184,7 +161,6 @@ export function start(workspace: Workspace) {
   t.open(host)
   if (workspace.terminalName === 'tmux')
     historyBar = bindHistory(t, host, (data) => send(conn, { type: 'scroll', ...data }))
-  $('manageSessions', 'button').onclick = showSessions
   window.addEventListener('online', resume)
   document.addEventListener('visibilitychange', resume)
   bindPaneLines(host)

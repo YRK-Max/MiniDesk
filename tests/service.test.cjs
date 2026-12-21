@@ -172,6 +172,6 @@ test('public icons use local PNGs and only the declared entries are served', asy
     assert.equal(png.readUInt32BE(16), size)
     assert.equal(png.readUInt32BE(20), size)
   }
-  for (const path of ['favicon/other.png', 'find.js'])
+  for (const path of ['favicon/other.png', 'find.js', 'sessions.js'])
     assert.equal((await fetch(root + path)).status, 403)
 })
