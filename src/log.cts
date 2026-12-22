@@ -12,8 +12,11 @@ type Failure =
   | 'remote.start_failed'
   | 'remote.cleanup_failed'
   | 'files.root_unavailable'
+  | 'files.scan_timeout'
 const codes = new Set([
   'ENOENT',
+  'MODULE_NOT_FOUND',
+  'ERR_MODULE_NOT_FOUND',
   'EACCES',
   'EPERM',
   'EADDRINUSE',

@@ -47,10 +47,10 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
     void worker?.terminate()
   }
   socket.once('close', finish)
-  function fail() {
+  function fail(error?: unknown) {
     if (stopped) return
     metrics.failure('encoding')
-    log.failure('browser.encoding_failed')
+    log.failure('browser.encoding_failed', error)
     finish()
     socket.close(1011)
   }
@@ -58,7 +58,7 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
     const thread = new Thread(require.resolve('./encode-worker.cts'))
     thread.on('message', deliver)
     thread.on('error', fail)
-    thread.on('exit', fail)
+    thread.on('exit', () => fail())
     return thread
   }
   function flush() {
@@ -99,8 +99,8 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
       worker ??= startWorker()
       timeout = setTimeout(fail, 15000)
       worker.postMessage(pending)
-    } catch {
-      fail()
+    } catch (error) {
+      fail(error)
     }
   }
   function deliver({ packet, dirty }: Result) {
@@ -115,8 +115,8 @@ function stream(socket: FrameSocket, metrics: Metrics, modern = false) {
       const stamp = performance.now()
       try {
         socket.send(Buffer.from(packet.buffer, packet.byteOffset, packet.byteLength))
-      } catch {
-        return fail()
+      } catch (error) {
+        return fail(error)
       }
       metrics.sent(packet.length)
       preview.sent(packet.length)
