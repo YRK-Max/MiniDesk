@@ -89,14 +89,12 @@ async function openChecked(item: Entry) {
     throw err
   }
 }
-// Check access from the service account without listing file names.
+// Check metadata only. Opening protected folders may block on a system permission prompt.
 async function checkRoots(roots: Root[]) {
   let available = 0
   for (const { path: root } of roots) {
     try {
       await inspect(root, [])
-      const dir = await fs.opendir(root)
-      await dir.close()
       available++
     } catch (e) {
       log.failure('files.root_unavailable', e)

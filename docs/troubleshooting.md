@@ -22,6 +22,7 @@ macOS 默认后台日志位于 `~/.minidesk/logs/service.log`。使用自定义�
 | `remote.source` | `verified` 表示代理来源地址是否通过验证，`header` 显示选用的请求头名称 |
 | `remote.check` | 逐项查看 `https`、`ws` 和 `source`。若 `source` 为空，先排查 HTTPS 和 WebSocket，再去设置页查看来源检测提示 |
 | `remote.retry` | 隧道进程意外退出，`delayMs` 表示下次重试前的等待毫秒数 |
-| `files.ready` | 对比 `available` 和 `total`，若数量不同，在部署主机上检查共享目录权限 |
+| `files.ready` | 启动时只检查目录元数据，读取权限在打开目录时检查 |
+| `files.scan_timeout` | 检查磁盘连接和主机授权弹窗。macOS 可在「系统设置 → 隐私与安全性 → 文件与文件夹」检查当前 Node 的目录授权，升级 Node 后可能需要重新授权 |
 | `browser.ack_timeout` | 画面确认超时，打开顶部主机名查看连接质量，检查网络和客户端解码负载 |
 | `channel.start_failed` | 连接处理程序启动失败，请查看 `code` 并核对本机依赖和权限 |

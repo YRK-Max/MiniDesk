@@ -29,13 +29,18 @@ export function bindFiles(expired: () => void) {
     limit = 200,
     version = 0,
     saving = false
+  let listing: AbortController | undefined
   const selected = new Set<string>()
   function note(text: string, error = false) {
     $('fileNote').classList.toggle('error', error)
     $('fileNote').textContent = text
   }
   async function request<K extends keyof Responses>(path: K, data: object): Promise<Responses[K]> {
-    const r = await post('files/' + path, JSON.stringify(data))
+    const r = await fetch('files/' + path, {
+      method: 'POST',
+      body: JSON.stringify(data),
+      signal: path === 'list' ? listing?.signal : undefined,
+    })
     if (r.status === 401) expired()
     if (!r.ok)
       throw Error(
@@ -44,6 +49,7 @@ export function bindFiles(expired: () => void) {
           404: '文件已移动或不存在，请刷新。',
           413: '项目过多，请进入子目录分批下载。',
           429: '请求较多，请稍后再试。',
+          504: '读取目录超时。请检查主机上的文件访问授权弹窗或磁盘连接，也可以切换目录。',
         }[r.status] || '无法读取文件，请刷新后重试。'
       )
     return r.json()
@@ -131,6 +137,8 @@ export function bindFiles(expired: () => void) {
   }
   async function load(index: number, path: string[]) {
     const id = ++version
+    listing?.abort()
+    listing = new AbortController()
     root = index
     parts = path
     entries = []
@@ -208,6 +216,7 @@ export function bindFiles(expired: () => void) {
   }
   panel.onclose = () => {
     version++
+    listing?.abort()
     form.reset()
     form.hidden = browser.hidden = true
     root = 0

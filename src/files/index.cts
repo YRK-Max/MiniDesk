@@ -5,8 +5,8 @@ import type { Root } from './access.cts'
 type Auth = Pick<ReturnType<AuthAPI['createAuth']>, 'get' | 'valid' | 'audit'>
 const { randomBytes }: typeof import('node:crypto') = require('node:crypto')
 const { body, respond }: import('../http.cts').API = require('../http.cts')
-const { inspect, reject, fileError }: import('./access.cts').API = require('./access.cts')
-const { list, prepare }: import('./listing.cts').API = require('./listing.cts')
+const { reject, fileError }: import('./access.cts').API = require('./access.cts')
+const { scan }: import('./scan.cts').API = require('./scan.cts')
 const { download }: import('./download.cts').API = require('./download.cts')
 const { bucket }: import('../security/limits.cts').API = require('../security/limits.cts')
 
@@ -54,12 +54,19 @@ function createFiles(auth: Auth, roots: Root[]) {
         !roots[data.root]
       )
         return reject(400)
-      const parent = await inspect(roots[data.root].path, data.parts)
-      if (req.url === '/desk/files/list')
-        return respond(res, 200, await list(parent, () => res.destroyed))
-      if (req.url !== '/desk/files/prepare') return reject(404)
-      const job = await prepare(parent, data.names, () => res.destroyed)
+      if (req.url !== '/desk/files/list' && req.url !== '/desk/files/prepare') return reject(404)
+      const result = await scan(
+        {
+          root: roots[data.root].path,
+          parts: data.parts,
+          prepare: req.url === '/desk/files/prepare',
+          names: data.names,
+        },
+        res
+      )
       if (!auth.valid(session) || res.destroyed) return
+      if ('entries' in result) return respond(res, 200, result.entries)
+      const { job } = result
       while (state.jobs.size >= 8) {
         const first = state.jobs.keys().next()
         if (first.done) break

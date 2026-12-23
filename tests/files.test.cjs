@@ -205,3 +205,19 @@ test('disk roots cannot be listed or used for nested downloads', async () => {
   }
   await assert.rejects(inspect(disk + 'folder' + path.sep + '..', []), { status: 403 })
 })
+
+test('directory scans time out, cancel on disconnect and allow subsequent reads', async (t) => {
+  const { scan } = require('../src/files/scan.cts')
+  const { EventEmitter } = require('node:events')
+  const { root } = fileFixture(t)
+  const query = { root, parts: [], prepare: false }
+  const response = new EventEmitter()
+  await assert.rejects(scan(query, response, 1), { status: 504 })
+  const pending = scan(query, response)
+  response.emit('close')
+  await assert.rejects(pending, { status: 409 })
+  const { entries } = await scan(query, response)
+  assert.ok(entries.some((e) => e.name === 'folder'))
+  assert.equal(response.listenerCount('close'), 0)
+  await assert.rejects(scan({ ...query, parts: ['..'] }, response), { status: 403 })
+})
